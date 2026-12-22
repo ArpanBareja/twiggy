@@ -45,6 +45,10 @@ def get_me(user: User = Depends(current_user)):
 @router.put("/me")
 def update_me(body: ProfileUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     fields = body.model_fields_set
+    new_loc = None
+    if body.city is not None or "locality" in fields:
+        # Validate the address first, so a bad locality changes nothing.
+        new_loc = find_locality(body.city or user.city, body.locality)
     if body.name is not None:
         user.name = body.name
     if body.diet is not None:
@@ -55,14 +59,14 @@ def update_me(body: ProfileUpdate, user: User = Depends(current_user), db: Sessi
         user.default_budget = None
     elif body.default_budget is not None:
         user.default_budget = body.default_budget
-    if body.city is not None or "locality" in fields:
+    if new_loc is not None:
         new_city = body.city or user.city
         if new_city != user.city:
             # The cart belongs to a restaurant in the old city; it cannot deliver to the new address.
             cart = get_or_create_cart(db, user)
             if cart.items:
                 clear_cart(db, user, commit=False)
-        loc = find_locality(new_city, body.locality)
+        loc = new_loc
         user.city = new_city
         user.locality = loc.name
         user.address_line = (

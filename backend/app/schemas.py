@@ -65,6 +65,24 @@ class ProfileFields(BaseModel):
 
 
 class SignupIn(ProfileFields):
+    model_config = ConfigDict(
+        extra="ignore",
+        json_schema_extra={
+            "examples": [
+                {
+                    "email": "asha@example.com",
+                    "password": "choose-a-password",
+                    "name": "Asha",
+                    "diet": "veg",
+                    "allergens": ["peanut"],
+                    "default_budget": 500,
+                    "city": "Bengaluru",
+                    "locality": "Indiranagar",
+                }
+            ]
+        },
+    )
+
     email: str = Field(max_length=255)
     password: str = Field(min_length=8, max_length=128)
 
@@ -83,13 +101,33 @@ class LoginIn(BaseModel):
 
 
 class ProfileUpdate(ProfileFields):
+    """Send only the fields to change."""
+
+    model_config = ConfigDict(
+        extra="ignore",
+        json_schema_extra={"examples": [{"city": "Bengaluru", "locality": "HSR Layout"}]},
+    )
+
     clear_budget: bool = False
 
 
 class EvalTokenIn(BaseModel):
     """Body of POST /api/eval/token. Every field is optional; unknown fields are ignored."""
 
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(
+        extra="ignore",
+        json_schema_extra={
+            "examples": [
+                {
+                    "diet": "veg",
+                    "allergens": ["peanut"],
+                    "city": "Bengaluru",
+                    "budget": 500,
+                    "locality": "Koramangala",
+                }
+            ]
+        },
+    )
 
     diet: str | None = "nonveg"
     allergens: list[str] | None = None

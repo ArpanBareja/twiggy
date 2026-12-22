@@ -1,5 +1,7 @@
 import uuid
 
+import pytest
+
 
 def _email() -> str:
     return f"user-{uuid.uuid4().hex[:8]}@twiggy-test.dev"
@@ -101,3 +103,47 @@ def test_eval_users_cannot_log_in_with_a_password(client):
     r = client.post("/api/eval/token", json={})
     email = r.json()["profile"]["email"]
     assert client.post("/api/auth/login", json={"email": email, "password": "anything"}).status_code == 401
+
+
+def test_eval_token_saves_locality(client):
+    r = client.post("/api/eval/token", json={"city": "Bengaluru", "locality": "Koramangala"})
+    assert r.status_code == 200
+    p = r.json()["profile"]
+    assert p["locality"] == "Koramangala"
+    assert p["address_line"] == "Koramangala, Bengaluru"
+    assert (p["lat"], p["lng"]) == (12.9352, 77.6245)
+
+
+@pytest.mark.parametrize(
+    "given,saved",
+    [
+        ("koramangala", "Koramangala"),
+        ("  HSR layout ", "HSR Layout"),
+        ("hsr", "HSR Layout"),
+        ("Indranagar", "Indiranagar"),  # small typo
+    ],
+)
+def test_locality_matching_is_lenient(client, given, saved):
+    r = client.post("/api/eval/token", json={"city": "Bengaluru", "locality": given})
+    assert r.status_code == 200, r.text
+    assert r.json()["profile"]["locality"] == saved
+
+
+@pytest.mark.parametrize("bad", ["string", "Whitefield", "Bandra West"])  # Bandra is Mumbai, not Bengaluru
+def test_unknown_locality_is_rejected_not_silently_replaced(client, bad):
+    r = client.post("/api/eval/token", json={"city": "Bengaluru", "locality": bad})
+    assert r.status_code == 422
+    err = r.json()["error"]
+    assert err["code"] == "INVALID_LOCALITY"
+    assert "Koramangala" in err["details"]["localities"]
+
+
+def test_profile_update_with_bad_locality_changes_nothing(client):
+    r = client.post("/api/eval/token", json={"city": "Bengaluru", "locality": "Jayanagar", "diet": "veg"})
+    h = {"Authorization": f"Bearer {r.json()['token']}"}
+    r = client.put("/api/me", json={"diet": "jain", "locality": "Nowhere"}, headers=h)
+    assert r.status_code == 422
+    me = client.get("/api/me", headers=h).json()
+    assert me["locality"] == "Jayanagar" and me["diet"] == "veg"
+    r = client.put("/api/me", json={"locality": "malleshwaram"}, headers=h)
+    assert r.json()["locality"] == "Malleshwaram"

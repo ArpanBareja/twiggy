@@ -5,7 +5,12 @@ deterministic. "City Centre" sits at the centroid of the city's restaurants and 
 address for new and eval users.
 """
 
+import re
 from dataclasses import dataclass
+
+from rapidfuzz import fuzz
+
+from app.domain.errors import DomainError
 
 
 @dataclass(frozen=True)
@@ -90,11 +95,43 @@ def normalise_city(city: str) -> str | None:
     return _CITY_ALIASES.get(city.strip().lower())
 
 
+def _key(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+_LOCALITY_ALIASES = {
+    "centre": CITY_CENTRE,
+    "center": CITY_CENTRE,
+    "citycenter": CITY_CENTRE,
+    "hsr": "HSR Layout",
+    "tnagar": "T. Nagar",
+    "cp": "Connaught Place",
+    "bandra": "Bandra West",
+    "andheri": "Andheri East",
+    "kp": "Koregaon Park",
+}
+
+
 def find_locality(city: str, name: str | None) -> Locality:
-    """Return the named locality in the city, or the city centre."""
+    """Return the named locality in the city (or the city centre when no name is given).
+
+    Matching ignores case, spaces and punctuation and tolerates small typos. An unknown name raises
+    INVALID_LOCALITY with the valid options, instead of silently falling back to the city centre.
+    """
     options = LOCALITIES[city]
-    if name:
-        for loc in options:
-            if loc.name.lower() == name.strip().lower():
-                return loc
-    return options[0]
+    if name is None or not name.strip():
+        return options[0]
+    key = _key(name)
+    alias = _LOCALITY_ALIASES.get(key)
+    for loc in options:
+        if _key(loc.name) == key or loc.name == alias:
+            return loc
+    best_score, best = max(((fuzz.ratio(key, _key(loc.name)), loc) for loc in options), key=lambda t: t[0])
+    if best_score >= 85:
+        return best
+    raise DomainError(
+        "INVALID_LOCALITY",
+        f"Unknown locality {name!r} in {city}. Choose one of: {', '.join(loc.name for loc in options)}.",
+        details={"city": city, "localities": [loc.name for loc in options]},
+        http_status=422,
+    )
