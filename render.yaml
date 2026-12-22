@@ -1,0 +1,21 @@
+# Render blueprint: one Docker web service. The database is Neon Postgres (set DATABASE_URL by hand).
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter # always-on: the free plan sleeps and cold starts can fail external tests
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SIM_SPEED
+        value: "1"
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GENIE_MODEL
+        value: openai/gpt-4.1-mini
