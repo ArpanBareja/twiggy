@@ -36,6 +36,13 @@ def test_is_open_false_overrides_hours():
     assert not is_open_now(False, "10:00-23:00", noon)
 
 
+def test_hours_check_can_be_disabled_but_is_open_false_still_closes():
+    three_am = datetime(2026, 12, 23, 3, 0, tzinfo=IST)
+    assert not is_open_now(True, "10:00-23:00", three_am, enforce_hours=True)
+    assert is_open_now(True, "10:00-23:00", three_am, enforce_hours=False)
+    assert not is_open_now(False, "10:00-23:00", three_am, enforce_hours=False)
+
+
 def test_is_open_uses_ist_even_for_utc_input():
     # 20:00 UTC == 01:30 IST next day: an overnight restaurant is open, a daytime one is closed.
     utc_evening = datetime.fromisoformat("2026-12-23T20:00:00+00:00")

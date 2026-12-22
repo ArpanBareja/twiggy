@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8000"
     eval_token_rate_limit: str = "120/minute"
 
+    # is_open=false always blocks orders; this switches the IST opening-hours check on or off.
+    enforce_opening_hours: bool = True
+
     # A confirmation id from preview_order is valid for this long.
     confirmation_ttl_minutes: int = 5
     # Orders above this total need a second, explicit acknowledgement.

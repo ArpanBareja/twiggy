@@ -3,6 +3,8 @@
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
+from app.config import get_settings
+
 IST = ZoneInfo("Asia/Kolkata")
 
 
@@ -25,10 +27,20 @@ def is_within_hours(open_hours: str, t: time) -> bool:
     return t >= start or t < end
 
 
-def is_open_now(is_open: bool, open_hours: str, at: datetime | None = None) -> bool:
-    """A restaurant takes orders only if it is marked open AND the current IST time is in its hours."""
+def is_open_now(
+    is_open: bool, open_hours: str, at: datetime | None = None, *, enforce_hours: bool | None = None
+) -> bool:
+    """A restaurant takes orders only if it is marked open AND the current IST time is in its hours.
+
+    `is_open=false` always closes it. The hours check can be switched off with ENFORCE_OPENING_HOURS=false
+    (e.g. so automated tests that run at night IST can still order from daytime restaurants).
+    """
     if not is_open:
         return False
+    if enforce_hours is None:
+        enforce_hours = get_settings().enforce_opening_hours
+    if not enforce_hours:
+        return True
     at = (at or now_ist()).astimezone(IST)
     return is_within_hours(open_hours, at.time().replace(tzinfo=None))
 

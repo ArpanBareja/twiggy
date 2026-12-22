@@ -4,14 +4,62 @@ A food-ordering assistant built on an MCP server. You tell Genie what you want (
 
 The same MCP server works with any MCP client: Claude Desktop, Cursor, MCP Inspector or your own agent.
 
-> Work in progress. Full docs, the live link and eval results will be added here.
+> Work in progress. The MCP server, Genie agent, web app, live link and eval results are coming next.
 
 ## Stack
 
-- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Postgres (Neon in production)
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Postgres (Neon in production, SQLite for quick local runs and tests)
 - **MCP:** official `mcp` Python SDK, Streamable HTTP at `/mcp`
 - **Agent:** OpenRouter through the OpenAI SDK
 - **Frontend:** React + Vite + TypeScript
+
+## How it is built
+
+All business rules live in one place, `backend/app/domain/`. The REST API (and next, the MCP server and Genie) are thin layers over it, so every rule holds whichever way a request comes in, including from agents we do not control.
+
+| Rule | Where | Behaviour |
+|---|---|---|
+| Diet | `guardrails.py` | veg: veg only. jain: veg and Jain-friendly. eggetarian: veg or egg. nonveg: anything. A violating dish is refused with `DIET_VIOLATION` and up to 3 safe alternatives. |
+| Allergens | `guardrails.py` | A dish with any of the user's allergens is refused with `ALLERGEN_CONFLICT`. Synonyms are understood (peanuts, groundnut, mungfali → peanut; nuts → peanut + tree_nut; paneer, milk → dairy; prawn, jhinga → shellfish). Per-request `avoid_allergens` can only make rules stricter. |
+| Open restaurants | `hours.py` | `is_open: false` never takes orders. Opening hours are checked in IST, including windows that cross midnight (`18:00-02:00`). Checked at add, preview and place. |
+| Delivery area | `catalog.py` | Search is scoped to the user's city; adding a dish from another city returns `NOT_DELIVERABLE`. |
+| Confirmation | `confirmation.py` | `preview_order` returns a random, single-use confirmation id bound to the exact cart and address, valid for 5 minutes. `place_order` accepts nothing else. A changed cart, an expired id, a reused id or another user's id is refused. |
+| High value / budget | `confirmation.py` | Totals above ₹2,000, or above the user's budget, need an explicit `acknowledge_high_value` / `acknowledge_over_budget` after the user re-confirms. |
+| Prompt injection | `guardrails.py`, `seed.py` | Restaurant descriptions are sanitised at load time. Instruction-like text is stripped and the restaurant is flagged `untrusted_content_warning`. No tool can change the address or skip confirmation, so even an obeyed injection cannot do harm. |
+
+Every refusal is a typed error: `{"error": {"code", "message", "alternatives", "details"}}`.
+
+### ETA
+
+`ETA = slowest item's prep_minutes + travel`, where `travel = distance (haversine) × 1.3 road factor ÷ 20 km/h`, rounded up to a minute. Users pick a delivery locality from a fixed list per city, so ETAs are deterministic and need no geocoding.
+
+### Order lifecycle
+
+Status is computed from the time since the order was placed (no background worker): `PLACED` → `ACCEPTED` (+1 min) → `PREPARING` (+2 min) → `OUT_FOR_DELIVERY` (+2 min + prep) → `DELIVERED` (at the ETA). `SIM_SPEED=10` runs it ten times faster for demos. Orders can be cancelled while `PLACED` or `ACCEPTED`.
+
+## Test token
+
+```bash
+curl -X POST https://<app>/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+# -> {"token": "tg_...", ...}
+```
+
+Each call creates a fresh, isolated user with that profile. All fields are optional (defaults: nonveg, no allergens, Bengaluru, no budget).
+
+## REST API
+
+```
+POST /api/auth/signup | /api/auth/login        GET/PUT /api/me        POST/GET/DELETE /api/me/tokens
+GET  /api/restaurants?query=&cuisine=&veg_only=&max_price=&min_rating=&max_eta_minutes=&max_spice=&min_spice=
+GET  /api/restaurants/{id}/menu
+GET  /api/cart   POST /api/cart/items   PATCH /api/cart/items/{dish_id}   DELETE /api/cart
+POST /api/orders/preview   POST /api/orders   GET /api/orders   GET /api/orders/{id}   POST /api/orders/{id}/cancel
+POST /api/eval/token       GET /api/meta      GET /healthz
+```
+
+Authenticate with `Authorization: Bearer <token>`: either a login JWT or an MCP token (`tg_...`).
 
 ## Local setup
 
@@ -32,5 +80,8 @@ The database is created and seeded from `twiggy_genie_v1/` on first start.
 
 ```bash
 cd backend
-uv run pytest
+uv run pytest          # in-memory SQLite
+TEST_DATABASE_URL=postgresql://twiggy:twiggy@localhost:5432/twiggy uv run pytest   # Postgres
 ```
+
+CI runs lint and the full suite on both SQLite and Postgres.
