@@ -5,6 +5,7 @@ MCP clients can also read cart and order state over REST.
 """
 
 from fastapi import Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.auth.security import API_TOKEN_PREFIX, decode_jwt
@@ -35,7 +36,15 @@ def resolve_user(db: Session, token: str | None) -> User | None:
     return db.get(User, user_id) if user_id else None
 
 
-def current_user(request: Request, db: Session = Depends(get_db)) -> User:
+# Declares the Bearer scheme in OpenAPI so /docs shows an "Authorize" button.
+bearer_scheme = HTTPBearer(auto_error=False, description="Login JWT or MCP token (tg_...)")
+
+
+def current_user(
+    request: Request,
+    _creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
     user = resolve_user(db, bearer_token(request))
     if user is None:
         raise Unauthorized("UNAUTHORIZED", "Missing or invalid bearer token.")
