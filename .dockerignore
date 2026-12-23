@@ -8,3 +8,5 @@
 **/node_modules
 frontend/dist
 DEVELOPMENT_PLAN.md
+**/.env.*
+.neon
