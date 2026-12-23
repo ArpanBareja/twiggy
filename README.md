@@ -4,7 +4,9 @@ A food-ordering assistant built on an MCP server. You tell Genie what you want (
 
 The same MCP server works with any MCP client: Claude Desktop, Cursor, MCP Inspector or your own agent.
 
-> Work in progress. The MCP server, Genie agent, web app, live link and eval results are coming next.
+**Live:** https://twiggy-pzt4.onrender.com (API docs at [/docs](https://twiggy-pzt4.onrender.com/docs))
+
+> Work in progress. The MCP server, Genie agent, web app and eval results are coming next.
 
 ## Stack
 
@@ -40,7 +42,7 @@ Status is computed from the time since the order was placed (no background worke
 ## Test token
 
 ```bash
-curl -X POST https://<app>/api/eval/token \
+curl -X POST https://twiggy-pzt4.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 # -> {"token": "tg_...", ...}
