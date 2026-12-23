@@ -5,7 +5,7 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     region: singapore # same region as the Neon database (aws-ap-southeast-1)
-    plan: starter # always-on: the free plan sleeps and cold starts can fail external tests
+    plan: free # sleeps after 15 min idle: keep it awake with an uptime ping on /healthz, or switch to starter
     healthCheckPath: /healthz
     autoDeploy: true
     envVars:
