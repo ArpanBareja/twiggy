@@ -4,18 +4,22 @@ services:
     name: twiggy-genie
     runtime: docker
     dockerfilePath: ./Dockerfile
+    region: singapore # same region as the Neon database (aws-ap-southeast-1)
     plan: starter # always-on: the free plan sleeps and cold starts can fail external tests
     healthCheckPath: /healthz
+    autoDeploy: true
     envVars:
-      - key: DATABASE_URL
+      - key: DATABASE_URL # Neon pooled connection string
         sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: SIM_SPEED
         value: "1"
-      - key: PUBLIC_BASE_URL
+      - key: ENFORCE_OPENING_HOURS # true or false; is_open=false always blocks orders
         sync: false
-      - key: OPENROUTER_API_KEY
+      - key: PUBLIC_BASE_URL # e.g. https://twiggy-genie.onrender.com
+        sync: false
+      - key: OPENROUTER_API_KEY # needed from Day 2 (Genie agent)
         sync: false
       - key: GENIE_MODEL
         value: openai/gpt-4.1-mini
