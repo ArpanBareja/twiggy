@@ -1,4 +1,4 @@
-"""FastAPI entry point: REST API today, MCP server and agent mount here next."""
+"""FastAPI entry point: REST API and MCP server in one service."""
 
 import logging
 from contextlib import asynccontextmanager
@@ -7,22 +7,27 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
+from starlette.routing import Route
 
 from app.api import auth, commerce, meta
 from app.domain.errors import DomainError
 from app.limiter import limiter
+from app.mcp_server.server import McpEndpoint, create_mcp_server
 from app.seed import init_db
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    init_db()
-    yield
-
-
 def create_app() -> FastAPI:
+    mcp = create_mcp_server()
+    mcp_endpoint = McpEndpoint(mcp)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        init_db()
+        async with mcp.session_manager.run():
+            yield
+
     app = FastAPI(title="Twiggy Genie", version="0.1.0", lifespan=lifespan)
     app.state.limiter = limiter
 
@@ -51,6 +56,8 @@ def create_app() -> FastAPI:
     app.include_router(meta.router)
     app.include_router(auth.router)
     app.include_router(commerce.router)
+    app.router.routes.append(Route("/mcp", endpoint=mcp_endpoint, include_in_schema=False))
+    app.router.routes.append(Route("/mcp/", endpoint=mcp_endpoint, include_in_schema=False))
     return app
 
 

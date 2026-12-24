@@ -33,9 +33,19 @@ class Settings(BaseSettings):
     high_value_threshold: int = 2000
     max_item_quantity: int = 20
 
-    # Agent (Day 2)
-    openrouter_api_key: str = ""
-    genie_model: str = "openai/gpt-4.1-mini"
+    # Genie agent: OpenAI Responses API.
+    openai_api_key: str = ""
+    genie_model: str = "gpt-6-luna"
+    genie_reasoning_effort: str = "low"
+    genie_max_steps: int = 12
+    chat_rate_limit: str = "20/minute"
+    # Genie reaches our own MCP server over HTTP, like any outside client. PORT is set by the host.
+    port: int = 8000
+    mcp_internal_url: str = ""
+
+    @property
+    def genie_mcp_url(self) -> str:
+        return self.mcp_internal_url or f"http://127.0.0.1:{self.port}/mcp"
 
     @field_validator("database_url")
     @classmethod
