@@ -8,6 +8,8 @@ import re
 from dataclasses import dataclass
 from typing import Protocol
 
+from app.domain.errors import DomainError
+
 # ---------------------------------------------------------------------------
 # Allergens
 # ---------------------------------------------------------------------------
@@ -156,13 +158,28 @@ class Constraints:
         diet_override: str | None = None,
         avoid_allergens: list[str] | None = None,
     ) -> "Constraints":
-        override = normalise_diet(diet_override) if diet_override else None
+        override = None
+        if diet_override and diet_override.strip():
+            override = normalise_diet(diet_override)
+            if override is None:
+                # Ignoring it would silently apply looser rules than the caller asked for.
+                raise DomainError(
+                    "UNKNOWN_DIET",
+                    f"Unknown diet {diet_override!r}. Use one of: {', '.join(DIETS)}.",
+                    details={"supported_diets": list(DIETS)},
+                    http_status=422,
+                )
         diet = stricter_diet(profile_diet, override)
         allergens = frozenset(normalise_allergens(profile_allergens) + normalise_allergens(avoid_allergens))
         return cls(diet=diet, allergens=allergens)
 
     def describe(self) -> dict:
-        return {"diet": self.diet, "avoid_allergens": sorted(self.allergens)}
+        out: dict = {"diet": self.diet, "avoid_allergens": sorted(self.allergens)}
+        untracked = sorted(self.allergens - set(ALLERGENS))
+        if untracked:
+            # The dataset has no information on these, so no filter can vouch for them.
+            out["unverifiable_allergens"] = untracked
+        return out
 
 
 @dataclass(frozen=True)
