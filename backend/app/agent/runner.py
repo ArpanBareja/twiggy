@@ -244,7 +244,8 @@ class _Turn:
         extra = []
         p = self.gate.pending
         if self.gate.reask_amount and p:
-            if str(p["total"]) not in self.reply.replace(",", "") or "?" not in self.reply:
+            asks = "?" in self.reply or "confirm" in self.reply.lower()
+            if str(p["total"]) not in self.reply.replace(",", "") or not asks:
                 extra.append(
                     f"This order comes to ₹{p['total']:,}, which is above ₹{self.gate.high_value_limit:,}. "
                     f"Do you confirm ₹{p['total']:,}?"
