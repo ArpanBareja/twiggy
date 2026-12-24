@@ -19,7 +19,7 @@ services:
         sync: false
       - key: PUBLIC_BASE_URL # e.g. https://twiggy-genie.onrender.com
         sync: false
-      - key: OPENROUTER_API_KEY # needed from Day 2 (Genie agent)
+      - key: OPENAI_API_KEY # Genie agent
         sync: false
       - key: GENIE_MODEL
-        value: openai/gpt-4.1-mini
+        value: gpt-6-luna

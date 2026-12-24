@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     sim_speed: float = 1.0
 
     data_dir: Path = REPO_DIR / "twiggy_genie_v1"
+    # The built web app. Served at / when it exists.
+    web_dir: Path = REPO_DIR / "frontend" / "dist"
     public_base_url: str = "http://localhost:8000"
     eval_token_rate_limit: str = "120/minute"
 

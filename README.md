@@ -12,7 +12,7 @@ The same MCP server works with any MCP client: Claude Desktop, Cursor, MCP Inspe
 
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Postgres (Neon in production, SQLite for quick local runs and tests)
 - **MCP:** official `mcp` Python SDK, Streamable HTTP at `/mcp`
-- **Agent:** OpenRouter through the OpenAI SDK
+- **Agent:** OpenAI Responses API (`gpt-6-luna` by default, set with `GENIE_MODEL`)
 - **Frontend:** React + Vite + TypeScript
 
 ## How it is built

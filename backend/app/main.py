@@ -1,4 +1,4 @@
-"""FastAPI entry point: REST API and MCP server in one service."""
+"""FastAPI entry point: REST API, MCP server and Genie in one service."""
 
 import logging
 from contextlib import asynccontextmanager
@@ -8,8 +8,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 from starlette.routing import Route
+from starlette.staticfiles import StaticFiles
 
-from app.api import auth, commerce, meta
+from app.api import auth, chat, commerce, meta
+from app.config import get_settings
 from app.domain.errors import DomainError
 from app.limiter import limiter
 from app.mcp_server.server import McpEndpoint, create_mcp_server
@@ -56,8 +58,13 @@ def create_app() -> FastAPI:
     app.include_router(meta.router)
     app.include_router(auth.router)
     app.include_router(commerce.router)
+    app.include_router(chat.router)
     app.router.routes.append(Route("/mcp", endpoint=mcp_endpoint, include_in_schema=False))
     app.router.routes.append(Route("/mcp/", endpoint=mcp_endpoint, include_in_schema=False))
+
+    web_dir = get_settings().web_dir
+    if web_dir.is_dir():
+        app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")  # last: matches everything
     return app
 
 
