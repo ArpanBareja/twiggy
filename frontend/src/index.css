@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Figtree Variable", system-ui, sans-serif;
+  --color-ink: #14241c;
+  --color-muted: #55665c;
+  --color-page: #f2f6f1;
+  --color-card: #ffffff;
+  --color-line: #d7e0d6;
+  --color-leaf: #0b4a35;
+  --color-leaf-soft: #e0eee5;
+  --color-turmeric: #f6b21b;
+  --color-turmeric-soft: #fff1cd;
+  --color-chilli: #b3261e;
+  --color-chilli-soft: #fce8e6;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-turmeric);
+  outline-offset: 2px;
+}
+
+@utility btn {
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-4 py-2 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-leaf text-white hover:bg-[#0f5f45];
+}
+@utility btn-plain {
+  @apply btn border border-line bg-card text-ink hover:bg-leaf-soft;
+}
+@utility field {
+  @apply min-h-11 w-full rounded-xl border border-line bg-card px-3 py-2 text-ink;
+}
+@utility label {
+  @apply mb-1 block text-sm font-semibold;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
