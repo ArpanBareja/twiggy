@@ -180,3 +180,22 @@ def test_quantity_limits_and_update(client, make_user):
     r = client.patch("/api/cart/items/D0001", json={"quantity": 0}, headers=h)
     assert r.json()["items"] == [] and r.json()["restaurant"] is None
     assert client.patch("/api/cart/items/D0001", json={"quantity": 1}, headers=h).status_code == 404
+
+
+def test_descriptive_words_are_not_searched_as_names(client, make_user):
+    """Agents put whole wishes into `query`. Found with the real model: "spicy vegetarian" matched nothing."""
+    h = make_user(diet="veg", allergens=["peanut"])
+
+    def search(query, **params):
+        return client.get("/api/restaurants", params={"query": query, **params}, headers=h).json()
+
+    browse = client.get("/api/restaurants", params={"min_spice": 4}, headers=h).json()
+    for text in ("spicy vegetarian", "something spicy under 300, no peanuts", "teekha khana", "veg food"):
+        assert search(text, min_spice=4)["restaurants"] == browse["restaurants"], text
+    assert any("min_spice=4" in n for n in search("spicy food")["notes"])
+    assert not any("min_spice" in n for n in search("spicy food", min_spice=4)["notes"])
+    # The name part of a mixed query still counts.
+    dishes = [
+        d["name"] for r in search("spicy paneer", min_spice=4)["restaurants"] for d in r["matching_dishes"]
+    ]
+    assert dishes and all("Paneer" in d for d in dishes)

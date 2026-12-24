@@ -32,6 +32,22 @@ _STOPWORDS = {
     "kuch", "chahiye", "mujhe", "dedo", "do", "special", "regular", "combo", "large",
 }  # fmt: skip
 
+# Words that describe a dish but never appear in a dish or restaurant name. As search text they would match
+# nothing, so they are dropped and the caller is pointed to the filter that does the job.
+_SPICY = {"spicy", "hot", "teekha", "tikha", "fiery"}
+_MILD = {"mild", "light", "halka", "bland"}
+_DESCRIPTIVE = _SPICY | _MILD | {
+    "vegetarian", "nonveg", "non", "jain", "eggetarian", "breakfast", "lunch", "dinner", "snack", "snacks",
+    "meal", "meals", "khana", "nice", "good", "best", "tasty", "cheap", "quick", "fast", "options", "option",
+    "nearby", "near", "today", "tonight", "now", "less", "more", "very", "not", "too", "in", "to", "is",
+}  # fmt: skip
+# "no peanuts", "gluten free" and "under 300" are limits, not names.
+_LIMITS = re.compile(
+    r"\b(?:no|without|avoid)\s+[a-z]+|\b[a-z]+[\s-]free\b|"
+    r"\b(?:under|below|within|less than|upto|up to)\s+(?:rs\.?\s*|₹\s*)?\d+(?:\s*(?:rs|rupees|min\w*))?",
+    re.IGNORECASE,
+)
+
 CUISINES = (
     "South Indian",
     "Chinese",
@@ -48,10 +64,24 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
-def _clean(q: str) -> str:
-    words = _words(q)
-    kept = [w for w in words if w not in _STOPWORDS]
-    return " ".join(kept) if kept else " ".join(words)
+def _clean(q: str) -> str | None:
+    """The part of the query that can name a restaurant, dish or cuisine, or None if there is none."""
+    kept = [w for w in _words(_LIMITS.sub(" ", q)) if w not in _STOPWORDS and w not in _DESCRIPTIVE]
+    return None if kept in ([], ["veg"]) else " ".join(kept)
+
+
+def _query_notes(p: "SearchParams", q: str | None) -> list[str]:
+    if not p.query:
+        return []
+    words = set(_words(p.query))
+    notes = []
+    if q is None:
+        notes.append(f"'{p.query}' names no dish, cuisine or restaurant, so only the filters were applied.")
+    if words & _SPICY and p.min_spice is None:
+        notes.append("Spice is a filter, not search text: search again with min_spice=4 for spicy food.")
+    if words & _MILD and p.max_spice is None:
+        notes.append("Spice is a filter, not search text: search again with max_spice=2 for mild food.")
+    return notes
 
 
 def name_score(query: str, name: str) -> float:
@@ -217,13 +247,14 @@ def search_restaurants(db: Session, user: User, p: SearchParams, c: Constraints)
     rows.sort(key=lambda t: (-t[0], -t[1]["rating"], t[1]["eta_minutes"]))
     out = [row for _, row in rows[: max(1, min(p.limit, 50))]]
 
-    notes: list[str] = []
+    notes = _query_notes(p, q)
     if main.closed:
         notes.append(f"{main.closed} other matching restaurant(s) are closed right now and were left out.")
     if q and main.dishes_excluded_by_profile:
         notes.append(
             f"{main.dishes_excluded_by_profile} dish(es) matching '{p.query}' were left out because they "
-            "conflict with the user's diet or allergens. Do not order them; offer compatible alternatives."
+            "conflict with the user's diet or allergens. Do not order them."
+            + ("" if out else " Search again by cuisine, or with no query, to name compatible alternatives.")
         )
     if q and main.restaurants_without_compatible:
         notes.append(
