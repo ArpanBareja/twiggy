@@ -224,7 +224,7 @@ def test_high_value_needs_two_yeses_and_states_the_amount(chat):
     assert "over your budget" in reply and reply.endswith("?")
     ev = c.say("yes", "Sure, one moment.")
     assert c.script.seen[-1]["allow_tools"] is False
-    assert str(10 * dish.price) in ev[-1]["reply"] and ev[-1]["reply"].endswith("?")
+    assert f"{10 * dish.price:,}" in ev[-1]["reply"] and ev[-1]["reply"].endswith("?")
     assert c.orders() == []
     c.say("yes", ORDER, "Placed!")
     assert c.orders()[0]["total"] == 10 * dish.price

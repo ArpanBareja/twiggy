@@ -40,7 +40,8 @@ def _summary(name: str, ok: bool, data: dict[str, Any]) -> str:
             names = ", ".join(r["name"] for r in data["restaurants"][:3])
             return f"{data['count']} found" + (f": {names}" if names else "")
         case "get_menu":
-            return f"{len(data['dishes'])} dishes at {data['restaurant']['name']}"
+            n = len(data["dishes"])
+            return f"{n} {'dish' if n == 1 else 'dishes'} at {data['restaurant']['name']}"
         case "add_to_cart" | "update_cart_item" | "view_cart":
             return f"{data['item_count']} in cart, ₹{data['total']}"
         case "preview_order":
@@ -245,12 +246,12 @@ class _Turn:
         if self.gate.reask_amount and p:
             if str(p["total"]) not in self.reply.replace(",", "") or "?" not in self.reply:
                 extra.append(
-                    f"This order comes to ₹{p['total']}, which is above ₹{self.gate.high_value_limit}. "
-                    f"Do you confirm ₹{p['total']}?"
+                    f"This order comes to ₹{p['total']:,}, which is above ₹{self.gate.high_value_limit:,}. "
+                    f"Do you confirm ₹{p['total']:,}?"
                 )
         elif self.preview and p:
             if p["over_budget"] and "budget" not in self.reply.lower():
-                extra.append(f"Note: this is over your budget of ₹{self.preview['budget_limit']}.")
+                extra.append(f"Note: this is over your budget of ₹{self.preview['budget_limit']:,}.")
             if "?" not in self.reply:
                 extra.append("Shall I place this order?")
         elif self.must_ask and "?" not in self.reply:
