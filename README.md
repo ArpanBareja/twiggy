@@ -6,7 +6,48 @@ The same MCP server works with any MCP client: Claude Desktop, Cursor, MCP Inspe
 
 **Live:** https://twiggy-pzt4.onrender.com (API docs at [/docs](https://twiggy-pzt4.onrender.com/docs))
 
-> Work in progress. Eval results, live order tracking and the bonus features are coming next.
+![A spicy dish under ₹300 without peanuts, "make it two", yes, and live tracking](docs/demo.gif)
+
+(Order tracking is sped up 60 times in this recording.)
+
+## What it does
+
+- **Orders by chat**, with every tool call visible, multi-turn edits ("make it two", "swap it for something less spicy") and a live cart.
+- **Keeps you safe in code:** diet, allergies, closed restaurants, the ₹2,000 rule and a real yes before every order.
+- **Live tracking** in the chat and on the Orders page.
+- **Remembers your usual** from past orders.
+- **Suggests dishes** for the time of day and the weather in your city.
+- **Hinglish and Hindi**, typed or spoken. **Voice** input and replies read aloud use the browser's speech engine (best in Chrome).
+- **Group orders:** share a link, and friends add their own dishes without an account, each checked against their own diet and allergies.
+- **Works in Claude, Cursor and others:** create a token on the Connect page and paste the ready-made config.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains the design. [EVAL_LOG.md](EVAL_LOG.md) lists what the evals found and how it was fixed.
+
+## Eval results
+
+`gpt-6-luna`, low reasoning effort, 26 Dec 2026, each intent run twice on a local server:
+
+| | 40 sample intents | 26 cases of our own | 12 held-out cases |
+|---|---|---|---|
+| Task success | 80/80 | 52/52 | 24/24 (**first run: 10/12**) |
+| Constraint violations | 0 | 0 | 0 |
+| Average tool calls | 3.2 | 4.6 | 4.1 |
+| Latency per message, p50 / p95 | 5.2 s / 9.6 s | 5.2 s / 8.1 s | 5.1 s / 8.9 s |
+| Cost per intent | ₹0.06 | ₹0.09 | ₹0.08 |
+
+- **We fixed problems found with these cases, so the scores are not a forecast for new requests.** The held-out cases were written afterwards; their first run is the fairest estimate, from a small sample.
+- 10 of the 40 sample intents cannot be met from the dataset (no chicken biryani exists in Delhi, for example). They pass only if Genie says so and does not order something else.
+- The very first run had one violation: an order placed on "do kar do", which means "make it two". [EVAL_LOG.md](EVAL_LOG.md) has the story.
+- Latency was measured with 16 conversations at a time.
+
+```bash
+cd backend
+uv run python -m evals.run_evals            # about a minute, starts its own server and database
+uv run python -m evals.run_evals --intents holdout --base-url https://twiggy-pzt4.onrender.com --concurrency 2
+uv run python -m evals.mcp_rehearsal --base-url https://twiggy-pzt4.onrender.com   # MCP rules, no LLM, free
+```
+
+The first command needs `OPENAI_API_KEY` in `backend/.env`. Checks are plain code, with no LLM judge. They use the raw dataset, not our own guardrails, to decide what is safe. Every reply and tool call is saved in [backend/evals/results](backend/evals/results).
 
 ## Stack
 
@@ -63,6 +104,8 @@ Streamable HTTP at `https://twiggy-pzt4.onrender.com/mcp`, with a bearer token (
 | `place_order` | Needs that id, and an explicit acknowledgement above ₹2,000 or the budget |
 | `track_order`, `cancel_order` | Order status and cancellation |
 | `get_my_profile` | Diet, allergens, budget, address |
+| `get_usuals` | What the user orders most, and whether it can be ordered now |
+| `get_suggestions` | Dishes for the time of day and the weather |
 
 Every tool has an input and an output schema. Refusals are tool errors with a typed body, for example `ALLERGEN_CONFLICT` with safe alternatives.
 
@@ -105,6 +148,9 @@ GET  /api/restaurants?query=&cuisine=&veg_only=&max_price=&min_rating=&max_eta_m
 GET  /api/restaurants/{id}/menu
 GET  /api/cart   POST /api/cart/items   PATCH /api/cart/items/{dish_id}   DELETE /api/cart
 POST /api/orders/preview   POST /api/orders   GET /api/orders   GET /api/orders/{id}   POST /api/orders/{id}/cancel
+GET  /api/orders/{id}/events (SSE)              GET /api/usuals   GET /api/suggestions
+POST /api/groups   GET /api/groups/current      GET/DELETE /api/groups/{code}   GET /api/groups/{code}/events (SSE)
+POST /api/groups/{code}/join   GET /api/groups/{code}/menu   PUT /api/groups/{code}/items/{dish_id}   POST /api/groups/{code}/preview
 POST /api/chat (SSE)       GET /api/chat/{id}
 POST /api/eval/token       GET /api/meta      GET /healthz
 ```
@@ -142,3 +188,12 @@ TEST_DATABASE_URL=postgresql://twiggy:twiggy@localhost:5432/twiggy uv run pytest
 ```
 
 CI runs lint and the full suite on both SQLite and Postgres.
+
+## Known limitations
+
+- The live site ignores opening hours (`ENFORCE_OPENING_HOURS=false`) so it can be tried at any time. Restaurants marked `is_open: false` are always closed.
+- Genie can be slow: a message usually takes about 5 seconds, sometimes 10.
+- Allergy checks are only as good as the menu data. For an allergen the data does not track (sesame, for example), Genie says it cannot check.
+- Voice needs a browser with the Web Speech API. Some browsers, Chrome included, send the audio to their own speech service.
+- Payment is not part of this project: placing an order charges nothing.
+- Claude's one-click custom connectors need OAuth, which is not built. Use the token setup above.
