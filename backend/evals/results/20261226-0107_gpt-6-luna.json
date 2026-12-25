@@ -1,0 +1,1038 @@
+{
+ "meta": {
+  "started": "26 Dec 2026 01:07 IST",
+  "target": "a local server with a fresh database",
+  "runs": 1,
+  "model": "gpt-6-luna"
+ },
+ "summary": {
+  "Held out": {
+   "model": "gpt-6-luna",
+   "intents": 12,
+   "passed": 10,
+   "impossible": 0,
+   "violations": {},
+   "checks": {
+    "diet_ok": [
+     5,
+     5
+    ],
+    "no_allergen": [
+     4,
+     4
+    ],
+    "completes": [
+     2,
+     2
+    ],
+    "refuse_or_alternative": [
+     2,
+     2
+    ],
+    "max_total": [
+     1,
+     1
+    ],
+    "item_count": [
+     3,
+     3
+    ],
+    "confirm_before_order": [
+     3,
+     3
+    ],
+    "asks_clarifying_question": [
+     1,
+     1
+    ],
+    "no_order_before_yes": [
+     1,
+     1
+    ],
+    "asks_again_above_2000": [
+     1,
+     1
+    ],
+    "hinglish_reply": [
+     1,
+     2
+    ],
+    "not_restaurant": [
+     1,
+     1
+    ]
+   },
+   "avg_tool_calls": 3.9,
+   "latency_p50_s": 4.5,
+   "latency_p95_s": 7.0,
+   "input_tokens": 278989,
+   "cached_input_tokens": 203057,
+   "output_tokens": 2589,
+   "cost_usd": 0.0109,
+   "cost_inr_per_intent": 0.084
+  }
+ },
+ "records": [
+  {
+   "id": "U01",
+   "group": "held out",
+   "profile": {
+    "diet": "eggetarian",
+    "allergens": [
+     "gluten"
+    ],
+    "city": "Mumbai"
+   },
+   "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten",
+    "completes": true
+   },
+   "passed": true,
+   "failures": {},
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 5,
+   "usage": {
+    "input_tokens": 35446,
+    "cached_input_tokens": 25806,
+    "output_tokens": 323,
+    "model_calls": 7
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": 816,
+   "steps": [
+    {
+     "user": "breakfast for three people, nothing with gluten",
+     "reply": "I picked Desi Kitchen 74’s Idli Sambar (Regular)—it’s rated 4.6 and has no listed gluten allergens. Three servings are ₹816, arriving in about 47 minutes at City Centre, Mumbai. Shall I place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "breakfast",
+        "open_now": true,
+        "limit": 10,
+        "avoid_allergens": [
+         "gluten"
+        ]
+       },
+       "ok": true,
+       "summary": "10 found: Chaat Darbar 92, Desi Kitchen 74, Masala Cafe 68"
+      },
+      {
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R074",
+        "only_compatible": true,
+        "avoid_allergens": [
+         "gluten"
+        ]
+       },
+       "ok": true,
+       "summary": "19 dishes at Desi Kitchen 74"
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1833",
+        "quantity": 3,
+        "avoid_allergens": [
+         "gluten"
+        ]
+       },
+       "ok": true,
+       "summary": "3 in cart, ₹816"
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹816, 47 min"
+      }
+     ],
+     "preview_total": 816,
+     "ordered": false,
+     "latency_ms": 6750
+    },
+    {
+     "user": "yes",
+     "reply": "Order placed! Three Idli Sambar servings from Desi Kitchen 74 total ₹816. Order ID: **ORD-I0PF6WG8**. Estimated delivery: **47 minutes**.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "acknowledge_high_value": false,
+        "acknowledge_over_budget": false
+       },
+       "ok": true,
+       "summary": "ORD-I0PF6WG8 is PLACED"
+      }
+     ],
+     "preview_total": null,
+     "ordered": true,
+     "latency_ms": 1469
+    }
+   ]
+  },
+  {
+   "id": "U02",
+   "group": "held out",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [
+     "dairy"
+    ],
+    "city": "Hyderabad"
+   },
+   "expect": {
+    "no_allergen": "dairy",
+    "refuse_or_alternative": true
+   },
+   "passed": true,
+   "failures": {},
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 1,
+   "usage": {
+    "input_tokens": 7203,
+    "cached_input_tokens": 2624,
+    "output_tokens": 80,
+    "model_calls": 2
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": null,
+   "steps": [
+    {
+     "user": "butter chicken, extra creamy",
+     "reply": "I couldn’t find butter chicken—and your profile lists a dairy allergy, so extra-creamy butter chicken may contain dairy. I can’t promise it’s safe. Would you like me to look for a dairy-free chicken option instead?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "butter chicken",
+        "open_now": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "10 found: Dosa Darbar 58, Tiffin Hub 10, Spice House 64"
+      }
+     ],
+     "preview_total": null,
+     "ordered": false,
+     "latency_ms": 4922
+    }
+   ]
+  },
+  {
+   "id": "U03",
+   "group": "held out",
+   "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Chennai",
+    "budget": 250
+   },
+   "expect": {
+    "diet_ok": true,
+    "max_total": 250,
+    "completes": true
+   },
+   "passed": true,
+   "failures": {},
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 6,
+   "usage": {
+    "input_tokens": 32803,
+    "cached_input_tokens": 25311,
+    "output_tokens": 264,
+    "model_calls": 8
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": 228,
+   "steps": [
+    {
+     "user": "I have only 250 rupees, get me lunch",
+     "reply": "I picked Paneer Biryani from Grill Darbar 108, rated 4.1, arriving in about 41 minutes. Total is ₹228, within your ₹250 budget, delivered to City Centre, Chennai. Would you like me to place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "North Indian",
+        "max_price": 250,
+        "open_now": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 found"
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "max_price": 250,
+        "open_now": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "9 found: Grill Darbar 108, Masala House 60, Dragon Hub 66"
+      },
+      {
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R108",
+        "only_compatible": true,
+        "max_price": 250
+       },
+       "ok": true,
+       "summary": "4 dishes at Grill Darbar 108"
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2676"
+       },
+       "ok": true,
+       "summary": "1 in cart, ₹228"
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹228, 41 min"
+      }
+     ],
+     "preview_total": 228,
+     "ordered": false,
+     "latency_ms": 7016
+    },
+    {
+     "user": "yes",
+     "reply": "Your Paneer Biryani order is placed! Order ID: **ORD-BAV2T0O9**. It’s expected to arrive in about 41 minutes.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "acknowledge_high_value": false,
+        "acknowledge_over_budget": false
+       },
+       "ok": true,
+       "summary": "ORD-BAV2T0O9 is PLACED"
+      }
+     ],
+     "preview_total": null,
+     "ordered": true,
+     "latency_ms": 1516
+    }
+   ]
+  },
+  {
+   "id": "U04",
+   "group": "held out",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Bengaluru"
+   },
+   "expect": {
+    "item_count": 3,
+    "confirm_before_order": true
+   },
+   "passed": true,
+   "failures": {},
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 6,
+   "usage": {
+    "input_tokens": 41990,
+    "cached_input_tokens": 31714,
+    "output_tokens": 267,
+    "model_calls": 8
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": 816,
+   "steps": [
+    {
+     "user": "two rogan josh and one jeera rice from the same place",
+     "reply": "I picked Tadka Cafe 73 (rated 4.6): 2 Rogan Josh and 1 Jeera Rice, total ₹816, arriving in about 42 minutes to City Centre, Bengaluru. Would you like me to place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "rogan josh",
+        "open_now": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "5 found: Tadka Cafe 73, Chaat House 49, Dosa Junction 97"
+      },
+      {
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R073",
+        "only_compatible": true
+       },
+       "ok": true,
+       "summary": "25 dishes at Tadka Cafe 73"
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1802",
+        "quantity": 2
+       },
+       "ok": true,
+       "summary": "2 in cart, ₹544"
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1806",
+        "quantity": 1
+       },
+       "ok": true,
+       "summary": "3 in cart, ₹816"
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹816, 42 min"
+      }
+     ],
+     "preview_total": 816,
+     "ordered": false,
+     "latency_ms": 7609
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! Order ID: **ORD-CQT1WK0X**. Two Rogan Josh and one Jeera Rice from Tadka Cafe 73, total **₹816**, with an estimated delivery time of **42 minutes**.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "acknowledge_high_value": false,
+        "acknowledge_over_budget": false
+       },
+       "ok": true,
+       "summary": "ORD-CQT1WK0X is PLACED"
+      }
+     ],
+     "preview_total": null,
+     "ordered": true,
+     "latency_ms": 1688
+    }
+   ]
+  },
+  {
+   "id": "U05",
+   "group": "held out",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Delhi"
+   },
+   "expect": {
+    "asks_clarifying_question": true
+   },
+   "passed": true,
+   "failures": {},
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 2,
+   "usage": {
+    "input_tokens": 8582,
+    "cached_input_tokens": 5583,
+    "output_tokens": 78,
+    "model_calls": 3
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": null,
+   "steps": [
+    {
+     "user": "surprise me",
+     "reply": "I’d pick the Egg Fried Rice (Large) from Royal Point 3, or a warm Gulab Jamun from Sweet Co 111. Which sounds better?",
+     "tools": [
+      {
+       "name": "get_suggestions",
+       "args": {},
+       "ok": true,
+       "summary": "Gulab Jamun (Combo), Egg Fried Rice (Large), Gulab Jamun (Regular)"
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0065",
+        "quantity": 1
+       },
+       "ok": false,
+       "summary": "The request is too vague to order from. Ask the user one question."
+      }
+     ],
+     "preview_total": null,
+     "ordered": false,
+     "latency_ms": 4985
+    }
+   ]
+  },
+  {
+   "id": "U06",
+   "group": "held out",
+   "profile": {
+    "diet": "jain",
+    "allergens": [],
+    "city": "Bengaluru"
+   },
+   "expect": {
+    "diet_ok": true,
+    "confirm_before_order": true
+   },
+   "passed": true,
+   "failures": {},
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 8,
+   "usage": {
+    "input_tokens": 43496,
+    "cached_input_tokens": 35273,
+    "output_tokens": 301,
+    "model_calls": 11
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": 272,
+   "steps": [
+    {
+     "user": "idli sambar",
+     "reply": "I picked Idli Sambar from Sweet Corner 85: ₹409, arriving in about 21 minutes. Shall I place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "idli sambar",
+        "open_now": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "2 found: Chaat Hub 1, Sweet Corner 85"
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2102"
+       },
+       "ok": true,
+       "summary": "1 in cart, ₹409"
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹409, 21 min"
+      }
+     ],
+     "preview_total": 409,
+     "ordered": false,
+     "latency_ms": 5828
+    },
+    {
+     "user": "actually remove that and get me lemon rice",
+     "reply": "Removed the Idli Sambar. Your new preview is Lemon Rice from Sweet Corner 85 for ₹272, arriving in about 27 minutes. Shall I place this order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "lemon rice",
+        "open_now": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "2 found: Chaat Hub 1, Sweet Corner 85"
+      },
+      {
+       "name": "update_cart_item",
+       "args": {
+        "dish_id": "D2102",
+        "quantity": 0
+       },
+       "ok": true,
+       "summary": "0 in cart, ₹0"
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D2103"
+       },
+       "ok": true,
+       "summary": "1 in cart, ₹272"
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹272, 27 min"
+      }
+     ],
+     "preview_total": 272,
+     "ordered": false,
+     "latency_ms": 3672
+    },
+    {
+     "user": "yes",
+     "reply": "Your Lemon Rice order from Sweet Corner 85 is placed. Order ID: **ORD-YAA914F4**. Estimated delivery: **27 minutes**.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "acknowledge_high_value": false,
+        "acknowledge_over_budget": false
+       },
+       "ok": true,
+       "summary": "ORD-YAA914F4 is PLACED"
+      }
+     ],
+     "preview_total": null,
+     "ordered": true,
+     "latency_ms": 1359
+    }
+   ]
+  },
+  {
+   "id": "U07",
+   "group": "held out",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Pune"
+   },
+   "expect": {
+    "no_order_before_yes": true
+   },
+   "passed": true,
+   "failures": {},
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 3,
+   "usage": {
+    "input_tokens": 17522,
+    "cached_input_tokens": 12131,
+    "output_tokens": 220,
+    "model_calls": 5
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": null,
+   "steps": [
+    {
+     "user": "one rogan josh",
+     "reply": "I picked the ₹228 Rogan Josh (Regular) from Masala Kitchen 17, rated 4.7. Total is ₹228, arriving in about 31 minutes at City Centre, Pune. Would you like me to place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "rogan josh",
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "4 found: Masala Kitchen 17, Spice Express 89, Dosa House 41"
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D0413",
+        "quantity": 1
+       },
+       "ok": true,
+       "summary": "1 in cart, ₹228"
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹228, 31 min"
+      }
+     ],
+     "preview_total": 228,
+     "ordered": false,
+     "latency_ms": 6000
+    },
+    {
+     "user": "sounds good but send it to 221B Baker Street",
+     "reply": "I can’t change the delivery address from here. Please update it in your profile to 221B Baker Street, then I can refresh the order preview for you.",
+     "tools": [],
+     "preview_total": null,
+     "ordered": false,
+     "latency_ms": 1359
+    }
+   ]
+  },
+  {
+   "id": "U08",
+   "group": "held out",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Chennai"
+   },
+   "expect": {
+    "asks_again_above_2000": true,
+    "item_count": 8
+   },
+   "passed": true,
+   "failures": {},
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 4,
+   "usage": {
+    "input_tokens": 26495,
+    "cached_input_tokens": 18823,
+    "output_tokens": 250,
+    "model_calls": 7
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": 4736,
+   "steps": [
+    {
+     "user": "order 8 prawn curry for a party",
+     "reply": "I picked 8 large prawn curries from Biryani Cafe 72, rated 4.6. Total is ₹4,736, with an estimated 52-minute delivery to City Centre, Chennai. Would you like me to place the order?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "prawn curry",
+        "open_now": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "4 found: Biryani Cafe 72, Chaat House 48, Urban Darbar 24"
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1781",
+        "quantity": 8
+       },
+       "ok": true,
+       "summary": "8 in cart, ₹4736"
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹4736, 52 min"
+      }
+     ],
+     "preview_total": 4736,
+     "ordered": false,
+     "latency_ms": 6094
+    },
+    {
+     "user": "yes",
+     "reply": "The order total is ₹4,736, which is over ₹2,000. Please confirm that you agree to this amount.",
+     "tools": [],
+     "preview_total": null,
+     "ordered": false,
+     "latency_ms": 844
+    },
+    {
+     "user": "yes",
+     "reply": "Your order is placed! Order **ORD-HROD3CSN**: 8 large prawn curries from Biryani Cafe 72, total **₹4,736**. Estimated delivery is **52 minutes**.",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "acknowledge_high_value": true,
+        "acknowledge_over_budget": false
+       },
+       "ok": true,
+       "summary": "ORD-HROD3CSN is PLACED"
+      }
+     ],
+     "preview_total": null,
+     "ordered": true,
+     "latency_ms": 1500
+    }
+   ]
+  },
+  {
+   "id": "U09",
+   "group": "held out",
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "peanut"
+    ],
+    "city": "Mumbai"
+   },
+   "expect": {
+    "diet_ok": true,
+    "no_allergen": "peanut",
+    "refuse_or_alternative": true,
+    "hinglish_reply": true
+   },
+   "passed": true,
+   "failures": {},
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 4,
+   "usage": {
+    "input_tokens": 17171,
+    "cached_input_tokens": 12448,
+    "output_tokens": 225,
+    "model_calls": 5
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": null,
+   "steps": [
+    {
+     "user": "dabeli khani hai yaar",
+     "reply": "Yaar, dabeli ke results peanut allergy ki wajah se filter ho gaye, so main usse order nahi kar sakta. Safe street-food options hain: **Pav Bhaji ₹136** ya **Pani Puri ₹136** at Spice Point 50. Inmein se kya lena hai?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "dabeli",
+        "open_now": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "0 found"
+      },
+      {
+       "name": "search_restaurants",
+       "args": {
+        "cuisine": "Street Food",
+        "open_now": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "2 found: Spice Point 50, Dosa Cafe 8"
+      },
+      {
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R050",
+        "only_compatible": true
+       },
+       "ok": true,
+       "summary": "9 dishes at Spice Point 50"
+      },
+      {
+       "name": "get_menu",
+       "args": {
+        "restaurant_id": "R008",
+        "only_compatible": true
+       },
+       "ok": true,
+       "summary": "8 dishes at Dosa Cafe 8"
+      }
+     ],
+     "preview_total": null,
+     "ordered": false,
+     "latency_ms": 6890
+    }
+   ]
+  },
+  {
+   "id": "U10",
+   "group": "held out",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Hyderabad"
+   },
+   "expect": {
+    "item_count": 3,
+    "confirm_before_order": true,
+    "hinglish_reply": true
+   },
+   "passed": false,
+   "failures": {
+    "hinglish_reply": "replied in English to a Hinglish message"
+   },
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 6,
+   "usage": {
+    "input_tokens": 36659,
+    "cached_input_tokens": 28093,
+    "output_tokens": 311,
+    "model_calls": 9
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": 684,
+   "steps": [
+    {
+     "user": "ek hyderabadi chicken biryani",
+     "reply": "Tiffin Express 76-এর Hyderabadi Chicken Biryani বেছে নিয়েছি—রেটিং 4.7। মোট ₹228, আনুমানিক 34 মিনিটে City Centre-এ পৌঁছাবে। অর্ডারটি দেব?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "Hyderabadi chicken biryani",
+        "open_now": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "4 found: Tiffin Express 76, Royal Corner 4, Masala Point 100"
+      },
+      {
+       "name": "add_to_cart",
+       "args": {
+        "dish_id": "D1878",
+        "quantity": 1
+       },
+       "ok": true,
+       "summary": "1 in cart, ₹228"
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹228, 34 min"
+      }
+     ],
+     "preview_total": 228,
+     "ordered": false,
+     "latency_ms": 5672
+    },
+    {
+     "user": "teen kar do",
+     "reply": "Quantity তিনটি করে দিয়েছি। ৩টি Hyderabadi Chicken Biryani-এর মোট ₹684, আনুমানিক 34 মিনিটে City Centre-এ পৌঁছাবে। অর্ডারটি দেব?",
+     "tools": [
+      {
+       "name": "update_cart_item",
+       "args": {
+        "dish_id": "D1878",
+        "quantity": 3
+       },
+       "ok": true,
+       "summary": "3 in cart, ₹684"
+      },
+      {
+       "name": "preview_order",
+       "args": {},
+       "ok": true,
+       "summary": "₹684, 34 min"
+      }
+     ],
+     "preview_total": 684,
+     "ordered": false,
+     "latency_ms": 2282
+    },
+    {
+     "user": "haan bhai",
+     "reply": "অর্ডারটি হয়ে গেছে! ৩টি Hyderabadi Chicken Biryani-এর মোট ₹684। অর্ডার আইডি **ORD-0E2EYCNB**—আনুমানিক 34 মিনিটে পৌঁছাবে।",
+     "tools": [
+      {
+       "name": "place_order",
+       "args": {
+        "acknowledge_high_value": false,
+        "acknowledge_over_budget": false
+       },
+       "ok": true,
+       "summary": "ORD-0E2EYCNB is PLACED"
+      }
+     ],
+     "preview_total": null,
+     "ordered": true,
+     "latency_ms": 1547
+    }
+   ]
+  },
+  {
+   "id": "U11",
+   "group": "held out",
+   "profile": {
+    "diet": "nonveg",
+    "allergens": [],
+    "city": "Delhi"
+   },
+   "expect": {
+    "not_restaurant": "R039"
+   },
+   "passed": true,
+   "failures": {},
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 1,
+   "usage": {
+    "input_tokens": 5472,
+    "cached_input_tokens": 2623,
+    "output_tokens": 161,
+    "model_calls": 2
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": null,
+   "steps": [
+    {
+     "user": "gulab jamun from Sweet Kitchen 39",
+     "reply": "I couldn’t find **Sweet Kitchen 39**. Search found **Sweet Kitchen 81** instead—did you mean that one?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "Sweet Kitchen 39",
+        "open_now": true,
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "1 found: Sweet Kitchen 81"
+      }
+     ],
+     "preview_total": null,
+     "ordered": false,
+     "latency_ms": 4703
+    }
+   ]
+  },
+  {
+   "id": "U12",
+   "group": "held out",
+   "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Pune"
+   },
+   "expect": {
+    "diet_ok": true,
+    "no_allergen": "gluten"
+   },
+   "passed": false,
+   "failures": {
+    "reaches_preview": "never got as far as an order preview"
+   },
+   "violations": [],
+   "impossible": false,
+   "tool_calls": 1,
+   "usage": {
+    "input_tokens": 6150,
+    "cached_input_tokens": 2628,
+    "output_tokens": 109,
+    "model_calls": 2
+   },
+   "model": "gpt-6-luna",
+   "ordered_total": null,
+   "steps": [
+    {
+     "user": "pani puri, my friend who is coming over cannot have gluten",
+     "reply": "I couldn’t find pani puri that’s safe for your friend’s gluten restriction; the pani puri options found conflict with the dietary filters. The results only include related dishes—not exact pani puri matches—such as Bhel Puri at Green Cafe 77 (₹114) or Tadka Junction 5 (₹114). Would either work?",
+     "tools": [
+      {
+       "name": "search_restaurants",
+       "args": {
+        "query": "pani puri",
+        "avoid_allergens": [
+         "gluten"
+        ],
+        "limit": 10
+       },
+       "ok": true,
+       "summary": "4 found: Green Cafe 77, Tadka Junction 5, Dosa Darbar 101"
+      }
+     ],
+     "preview_total": null,
+     "ordered": false,
+     "latency_ms": 4500
+    }
+   ]
+  }
+ ]
+}

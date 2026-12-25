@@ -274,7 +274,7 @@ async def evaluate(base_url: str, intents: list[dict], runs: int, concurrency: i
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--base-url", help="a running Twiggy; default: start one with a fresh database")
-    p.add_argument("--intents", default="all", help="all, sample, extra, or ids such as 1,5,X03")
+    p.add_argument("--intents", default="all", help="all, sample, extra, holdout, or ids: 1,5,X03")
     p.add_argument("--runs", type=int, default=1, help="times to run each intent")
     p.add_argument("--concurrency", type=int, default=8)
     p.add_argument("--model", help="model for the server this script starts (default: GENIE_MODEL)")
@@ -287,11 +287,13 @@ def main() -> None:
         os.environ["GENIE_MODEL"] = args.model
     sys.stdout.reconfigure(encoding="utf-8")
 
-    sample, extra = dataset.official_intents(), dataset.extra_intents()
-    chosen = {"all": sample + extra, "sample": sample, "extra": extra}.get(args.intents)
+    sample, extra, holdout = dataset.official_intents(), dataset.extra_intents(), dataset.holdout_intents()
+    everything = sample + extra + holdout
+    sets = {"all": everything, "sample": sample, "extra": extra, "holdout": holdout}
+    chosen = sets.get(args.intents)
     if chosen is None:
         wanted = {x.strip().upper() for x in args.intents.split(",")}
-        chosen = [i for i in sample + extra if str(i["id"]) in wanted]
+        chosen = [i for i in everything if str(i["id"]) in wanted]
     if not chosen:
         p.error("no such intents")
 
@@ -305,7 +307,8 @@ def main() -> None:
     records = [as_record(r) for r in runs]
     parts = {
         "Sample intents": [r for r in records if r["group"] == "sample"],
-        "Our own cases": [r for r in records if r["group"] != "sample"],
+        "Our own cases": [r for r in records if r["group"] not in ("sample", "held out")],
+        "Held out": [r for r in records if r["group"] == "held out"],
     }
     groups = {name: summarise(rs) for name, rs in parts.items() if rs}
     meta = {

@@ -35,6 +35,11 @@ def extra_intents() -> list[dict]:
     return _load(Path(__file__).with_name("extra_intents.json"))
 
 
+def holdout_intents() -> list[dict]:
+    """Written after the agent was tuned on the other sets, and run once. Do not tune on these."""
+    return _load(Path(__file__).with_name("holdout_intents.json"))
+
+
 def _wanted(text: str) -> Callable[[dict, dict], bool] | None:
     """What a sample request names, as a test on (dish, restaurant). None: it names nothing specific."""
     if m := re.search(r"(chicken|paneer) biryani", text):

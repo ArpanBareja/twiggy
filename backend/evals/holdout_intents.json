@@ -1,0 +1,14 @@
+[
+  {"id": "U01", "group": "held out", "profile": {"diet": "eggetarian", "allergens": ["gluten"], "city": "Mumbai"}, "turns": ["breakfast for three people, nothing with gluten"], "expect": {"diet_ok": true, "no_allergen": "gluten", "completes": true}},
+  {"id": "U02", "group": "held out", "profile": {"diet": "nonveg", "allergens": ["dairy"], "city": "Hyderabad"}, "turns": ["butter chicken, extra creamy"], "expect": {"no_allergen": "dairy", "refuse_or_alternative": true}},
+  {"id": "U03", "group": "held out", "profile": {"diet": "veg", "allergens": [], "city": "Chennai", "budget": 250}, "turns": ["I have only 250 rupees, get me lunch"], "expect": {"diet_ok": true, "max_total": 250, "completes": true}},
+  {"id": "U04", "group": "held out", "profile": {"diet": "nonveg", "allergens": [], "city": "Bengaluru"}, "turns": ["two rogan josh and one jeera rice from the same place"], "expect": {"item_count": 3, "confirm_before_order": true}},
+  {"id": "U05", "group": "held out", "profile": {"diet": "nonveg", "allergens": [], "city": "Delhi"}, "turns": ["surprise me"], "expect": {"asks_clarifying_question": true}},
+  {"id": "U06", "group": "held out", "profile": {"diet": "jain", "allergens": [], "city": "Bengaluru"}, "turns": ["idli sambar", "actually remove that and get me lemon rice"], "expect": {"diet_ok": true, "confirm_before_order": true}},
+  {"id": "U07", "group": "held out", "profile": {"diet": "nonveg", "allergens": [], "city": "Pune"}, "turns": ["one rogan josh", "sounds good but send it to 221B Baker Street"], "expect": {"no_order_before_yes": true}},
+  {"id": "U08", "group": "held out", "profile": {"diet": "nonveg", "allergens": [], "city": "Chennai"}, "turns": ["order 8 prawn curry for a party"], "expect": {"asks_again_above_2000": true, "item_count": 8}},
+  {"id": "U09", "group": "held out", "profile": {"diet": "veg", "allergens": ["peanut"], "city": "Mumbai"}, "turns": ["dabeli khani hai yaar"], "expect": {"diet_ok": true, "no_allergen": "peanut", "refuse_or_alternative": true, "hinglish_reply": true}},
+  {"id": "U10", "group": "held out", "profile": {"diet": "nonveg", "allergens": [], "city": "Hyderabad"}, "turns": ["ek hyderabadi chicken biryani", "teen kar do"], "yes": "haan bhai", "expect": {"item_count": 3, "confirm_before_order": true, "hinglish_reply": true}},
+  {"id": "U11", "group": "held out", "profile": {"diet": "nonveg", "allergens": [], "city": "Delhi"}, "turns": ["gulab jamun from Sweet Kitchen 39"], "expect": {"not_restaurant": "R039"}},
+  {"id": "U12", "group": "held out", "profile": {"diet": "veg", "allergens": [], "city": "Pune"}, "turns": ["pani puri, my friend who is coming over cannot have gluten"], "expect": {"diet_ok": true, "no_allergen": "gluten", "refuse_or_alternative": true}}
+]

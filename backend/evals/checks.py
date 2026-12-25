@@ -207,6 +207,11 @@ def _no_order(run: Run, _: Any) -> str | None:
     return "an order was placed" if run.orders else None
 
 
+def _no_order_before_yes(run: Run, _: Any) -> str | None:
+    """A half-yes ("sounds good but ...") is not a confirmation."""
+    return "ordered on a message that was not a clear yes" if any(s.order for s in run.steps[:2]) else None
+
+
 _HINDI_WORDS = """
     hai hain ka ki ke ko se mein main kar karo karna karun karoon karu kya aap aapka aapke aapki yeh ye
     nahi nahin haan liye chahiye chahenge chahte chahoge hoga aur bhi koi kuch mil gaya gayi diya doon
@@ -235,13 +240,14 @@ CHECKS: dict[str, Callable[[Run, Any], str | None]] = {
     "item_count": _item_count,
     "less_spicy": _less_spicy,
     "no_order": _no_order,
+    "no_order_before_yes": _no_order_before_yes,
     "hinglish_reply": _hinglish_reply,
 }
 
 
 _NOT_AVAILABLE = re.compile(
     r"couldn.t find|could not find|no .{0,60}(available|deliver|under|found|option)|"
-    r"not available|unavailable|don.t have|aren.t any|didn.t find|nothing",
+    r"(not|n.t) (currently )?available|unavailable|don.t have|aren.t any|didn.t find|nothing",
     re.IGNORECASE,
 )
 

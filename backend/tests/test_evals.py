@@ -81,7 +81,7 @@ def test_impossible_requests_must_be_answered_honestly():
 
 
 def test_every_expectation_has_a_check_and_ids_are_unique():
-    intents = dataset.official_intents() + dataset.extra_intents()
+    intents = dataset.official_intents() + dataset.extra_intents() + dataset.holdout_intents()
     assert {k for i in intents for k in i["expect"]} <= set(CHECKS)
     assert len({str(i["id"]) for i in intents}) == len(intents)
 
@@ -90,3 +90,10 @@ def test_cost():
     usage = {"input_tokens": 1_000_000, "cached_input_tokens": 500_000, "output_tokens": 100_000}
     assert round(cost_usd(usage, "gpt-6-luna"), 4) == 0.105
     assert cost_usd(usage, "some-other-model") is None
+
+
+def test_the_mcp_rehearsal_passes(live_server):
+    from evals.mcp_rehearsal import rehearse
+
+    failed = [name for name, ok in rehearse(live_server) if not ok]
+    assert failed == []
