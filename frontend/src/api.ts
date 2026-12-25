@@ -27,11 +27,14 @@ export interface Line {
   price: number;
   quantity: number;
   line_total: number;
+  /** Group orders: who eats this. Missing for the host's own dishes. */
+  for?: string;
 }
 
-interface Place {
+export interface Place {
   id: string;
   name: string;
+  cuisine: string;
 }
 
 export interface Cart {
@@ -45,6 +48,8 @@ export interface Cart {
 }
 
 export interface Preview {
+  /** Only in answers from the REST API, never in chat events. */
+  confirmation_id?: string;
   restaurant: Place;
   items: Line[];
   total: number;
@@ -54,14 +59,66 @@ export interface Preview {
   budget_limit: number | null;
 }
 
+export type OrderStatus = "PLACED" | "ACCEPTED" | "PREPARING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
+
 export interface Order {
   order_id: string;
-  status: string;
+  status: OrderStatus;
   restaurant: Place;
   items: Line[];
   total: number;
   eta_remaining_minutes: number;
   delivery_address: { line: string };
+  placed_at: string;
+  can_cancel: boolean;
+  timeline: { status: OrderStatus; at: string; reached: boolean }[];
+}
+
+export interface Usuals {
+  dishes: { dish_id: string; name: string; usual_quantity: number; restaurant: Place; can_order_now: boolean }[];
+}
+
+export interface Suggestions {
+  time_of_day: string;
+  weather: { temperature_c: number; condition: "rainy" | "hot" | "cold" | "mild" } | null;
+  picks: { dish_id: string; name: string; price: number; restaurant: Place; reason: string }[];
+}
+
+export interface ApiToken {
+  id: string;
+  label: string;
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked: boolean;
+}
+
+export interface Restaurant extends Place {
+  rating: number;
+  eta_minutes: number;
+  compatible_dish_count: number;
+}
+
+export interface Dish {
+  id: string;
+  name: string;
+  price: number;
+  veg_type: "veg" | "egg" | "nonveg";
+  spice_level: number;
+  allergens: string[];
+  rating: number;
+}
+
+export interface Group {
+  code: string;
+  status: "OPEN" | "ORDERED" | "CANCELLED" | "EXPIRED";
+  host_name: string;
+  restaurant: Place;
+  members: { id: string; name: string; is_host: boolean }[];
+  items: (Line & { member_id: string })[];
+  total: number;
+  order: { status: OrderStatus; eta_remaining_minutes: number } | null;
+  me: string | null;
 }
 
 export interface TraceStep {
@@ -118,7 +175,12 @@ export const setOnExpired = (fn: () => void) => {
   onExpired = fn;
 };
 
-async function send(path: string, method: string, body?: unknown): Promise<Response> {
+interface Extra {
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+}
+
+async function send(path: string, method: string, body?: unknown, extra: Extra = {}): Promise<Response> {
   const token = session.get();
   let res: Response;
   try {
@@ -127,7 +189,9 @@ async function send(path: string, method: string, body?: unknown): Promise<Respo
       headers: {
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...extra.headers,
       },
+      signal: extra.signal,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -142,31 +206,62 @@ async function send(path: string, method: string, body?: unknown): Promise<Respo
   throw new ApiError(res.status, err?.code ?? "ERROR", fields || err?.message || "Something went wrong. Try again.");
 }
 
-export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-  return (await send(path, method, body)).json() as Promise<T>;
+export async function api<T>(path: string, method = "GET", body?: unknown, headers?: Extra["headers"]): Promise<T> {
+  const res = await send(path, method, body, { headers });
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+/** Reads server-sent events. (EventSource cannot send our Authorization header.) */
+async function readEvents(res: Response, on: (data: unknown) => void) {
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop() ?? "";
+    for (const block of blocks) {
+      const data = block.split("\n").find((l) => l.startsWith("data: "));
+      if (data) on(JSON.parse(data.slice(6))); // anything else is a keep-alive comment
+    }
+  }
+}
+
+/**
+ * Follows a live endpoint and reconnects after a dropped connection, until `on` returns true (finished).
+ * Returns a function that stops it.
+ */
+export function follow<T>(path: string, on: (data: T) => boolean, headers?: Extra["headers"]): () => void {
+  const stop = new AbortController();
+  let finished = false;
+  void (async () => {
+    for (let wait = 1000; !stop.signal.aborted && !finished; wait = Math.min(wait * 2, 30_000)) {
+      try {
+        const res = await send(path, "GET", undefined, { headers, signal: stop.signal });
+        await readEvents(res, (data) => {
+          wait = 1000;
+          finished = on(data as T) || finished;
+        });
+      } catch (e) {
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429) return; // gone
+      }
+      if (!finished) await new Promise((r) => setTimeout(r, wait));
+    }
+  })();
+  return () => stop.abort();
 }
 
 /** Sends a message to Genie and calls `on` for each server-sent event. */
 export async function chat(message: string, conversationId: string | null, on: (e: GenieEvent) => void) {
   const res = await send("/api/chat", "POST", { message, conversation_id: conversationId });
-  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
   let finished = false;
   try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += value;
-      const blocks = buffer.split("\n\n");
-      buffer = blocks.pop() ?? "";
-      for (const block of blocks) {
-        const data = block.split("\n").find((l) => l.startsWith("data: "));
-        if (!data) continue; // keep-alive comment
-        const event = JSON.parse(data.slice(6)) as GenieEvent;
-        finished ||= event.type === "done" || event.type === "error";
-        on(event);
-      }
-    }
+    await readEvents(res, (data) => {
+      const event = data as GenieEvent;
+      finished ||= event.type === "done" || event.type === "error";
+      on(event);
+    });
   } catch {
     finished = false;
   }

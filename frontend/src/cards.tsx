@@ -1,12 +1,15 @@
-import { label, type Line, type Order, type Preview, rupees, type TraceStep } from "./api";
+import { useEffect, useState } from "react";
+
+import { api, follow, label, type Line, type Order, type OrderStatus, type Preview, rupees, type TraceStep } from "./api";
 
 function Lines({ items }: { items: Line[] }) {
   return (
     <ul className="divide-y divide-dashed divide-line">
       {items.map((i) => (
-        <li key={i.dish_id} className="flex justify-between gap-4 py-2">
+        <li key={`${i.dish_id} ${i.for ?? ""}`} className="flex justify-between gap-4 py-2">
           <span>
-            {i.name} <span className="text-muted">× {i.quantity}</span>
+            {i.name} <span className="opacity-70">× {i.quantity}</span>
+            {i.for && <span className="block text-sm opacity-70">for {i.for}</span>}
           </span>
           <span className="tabular-nums">{rupees(i.line_total)}</span>
         </li>
@@ -34,30 +37,111 @@ export function PreviewCard({ preview: p }: { preview: Preview }) {
         </p>
       )}
       {p.flags.high_value && (
-        <p className="mt-2 rounded-lg bg-turmeric-soft px-3 py-2 text-sm">Large order: Genie will ask you to confirm twice.</p>
+        <p className="mt-2 rounded-lg bg-turmeric-soft px-3 py-2 text-sm">Large order: you will be asked to confirm twice.</p>
       )}
       <p className="mt-2 text-sm text-muted">Not ordered yet.</p>
     </section>
   );
 }
 
-export function OrderCard({ order: o }: { order: Order }) {
-  const cancelled = o.status === "CANCELLED";
+const STAGE: Record<OrderStatus, string> = {
+  PLACED: "Order placed",
+  ACCEPTED: "Accepted by the restaurant",
+  PREPARING: "Being cooked",
+  OUT_FOR_DELIVERY: "On its way",
+  DELIVERED: "Delivered",
+  CANCELLED: "Order cancelled",
+};
+export const stageName = (s: OrderStatus) => STAGE[s];
+
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+export const isFinal = (s: OrderStatus) => s === "DELIVERED" || s === "CANCELLED";
+
+/** Four bars, one per step after placing. Decorative: the heading says the same in words. */
+function Progress({ order: o }: { order: Order }) {
+  const steps = o.timeline.filter((t) => t.status !== "PLACED" && t.status !== "CANCELLED");
+  return (
+    <div className="mt-3 flex gap-1" aria-hidden="true">
+      {steps.map((t) => (
+        <span key={t.status} className={`h-1.5 flex-1 rounded-full ${t.reached ? "bg-turmeric" : "bg-white/20"}`} />
+      ))}
+    </div>
+  );
+}
+
+/** An order that keeps itself up to date over /api/orders/{id}/events until it is delivered or cancelled. */
+export function OrderCard({ order, details = false }: { order: Order; details?: boolean }) {
+  const [o, setOrder] = useState(order);
+  const [error, setError] = useState("");
+  const { order_id: id, status: first } = order;
+
+  useEffect(() => {
+    if (isFinal(first)) return;
+    return follow<Order>(`/api/orders/${id}/events`, (next) => {
+      setOrder(next);
+      return isFinal(next.status);
+    });
+  }, [id, first]);
+
+  async function cancel() {
+    if (!window.confirm(`Cancel your order from ${o.restaurant.name}?`)) return;
+    setError("");
+    try {
+      setOrder(await api<Order>(`/api/orders/${id}/cancel`, "POST"));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  const live = !isFinal(o.status);
+  const soft = live ? "text-white/80" : "text-muted";
   return (
     <section
-      aria-label={cancelled ? "Order cancelled" : "Order placed"}
-      className={`w-full max-w-md rounded-2xl p-4 ${cancelled ? "border border-line bg-card" : "bg-leaf text-white"}`}
+      aria-label={`Order ${o.order_id}`}
+      className={`w-full max-w-md rounded-2xl p-4 ${live ? "bg-leaf text-white" : "border border-line bg-card"}`}
     >
-      <h3 className="font-display text-lg font-bold">{cancelled ? "Order cancelled" : "Order placed"}</h3>
+      <h3 role="status" className="font-display text-lg font-bold">
+        {STAGE[o.status]}
+      </h3>
       <p className="mt-1">
         {o.restaurant.name}, {rupees(o.total)}
       </p>
-      {!cancelled && (
-        <p className="mt-1">
-          Arriving in about {o.eta_remaining_minutes} min at {o.delivery_address.line}
+      {live && (
+        <>
+          <Progress order={o} />
+          <p className="mt-2">
+            About {o.eta_remaining_minutes} min to {o.delivery_address.line}
+          </p>
+        </>
+      )}
+      {details && (
+        <details className="mt-2 text-sm">
+          <summary className="inline-flex min-h-8 cursor-pointer items-center">Items and times</summary>
+          <Lines items={o.items} />
+          <ol className={`mt-2 space-y-1 ${soft}`}>
+            {o.timeline
+              .filter((t) => t.reached)
+              .map((t) => (
+                <li key={t.status}>
+                  {clock(t.at)} {STAGE[t.status]}
+                </li>
+              ))}
+          </ol>
+        </details>
+      )}
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <p className={`font-mono text-sm ${soft}`}>{o.order_id}</p>
+        {o.can_cancel && (
+          <button className="min-h-9 cursor-pointer text-sm font-semibold underline underline-offset-4" onClick={() => void cancel()}>
+            Cancel order
+          </button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 rounded-lg bg-chilli-soft px-3 py-2 text-sm text-chilli">
+          {error}
         </p>
       )}
-      <p className={`mt-2 font-mono text-sm ${cancelled ? "text-muted" : "text-white/80"}`}>{o.order_id}</p>
     </section>
   );
 }
@@ -73,6 +157,8 @@ const DOING: Record<string, string> = {
   track_order: "Checking the order",
   cancel_order: "Cancelling the order",
   get_my_profile: "Checking your profile",
+  get_usuals: "Looking up your usuals",
+  get_suggestions: "Checking the time and weather",
 };
 
 export function Trace({ steps, live }: { steps: TraceStep[]; live: boolean }) {

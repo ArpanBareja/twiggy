@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 export function Logo({ light = false }: { light?: boolean }) {
   return (
@@ -51,4 +51,34 @@ export function RichText({ text }: { text: string }) {
   }
   flush();
   return <div className="space-y-2 break-words">{blocks}</div>;
+}
+
+export function Page({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <main className="flex-1 overflow-y-auto p-6">
+      <div className="mx-auto max-w-xl space-y-5">
+        <h1 className="font-display text-2xl font-bold">{title}</h1>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+  const [done, setDone] = useState<boolean | null>(null);
+  return (
+    <button
+      type="button"
+      className="btn-plain shrink-0"
+      onClick={() => {
+        navigator.clipboard.writeText(text).then(
+          () => setDone(true),
+          () => setDone(false),
+        );
+        setTimeout(() => setDone(null), 2000);
+      }}
+    >
+      {done === null ? label : done ? "Copied" : "Select and copy it by hand"}
+    </button>
+  );
 }

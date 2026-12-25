@@ -11,12 +11,15 @@ import {
   type Preview,
   rupees,
   type StoredTurn,
+  type Suggestions,
   type TraceStep,
   type User,
+  type Usuals,
 } from "./api";
 import { OrderCard, PreviewCard, Trace } from "./cards";
 import { CartPanel } from "./CartPanel";
 import { RichText } from "./ui";
+import { canListen, canSpeak, speak, stopSpeaking, useDictation, type VoiceLang } from "./voice";
 
 interface Turn {
   user: string;
@@ -28,8 +31,42 @@ interface Turn {
 }
 
 const CHAT_KEY = "twiggy.chat";
+const SPEAK_KEY = "twiggy.speak";
+const LANG_KEY = "twiggy.lang";
 
-function ideas(user: User): string[] {
+interface Idea {
+  say: string;
+  title: string;
+  note: string;
+}
+
+/** Your usual, then dishes for this hour and weather. */
+function useIdeas(): { now: string; ideas: Idea[] } {
+  const [usual, setUsual] = useState<Idea | null>(null);
+  const [found, setFound] = useState<Suggestions | null>(null);
+  useEffect(() => {
+    // Extras: when these fail, the chat simply starts without them.
+    api<Usuals>("/api/usuals").then(
+      (u) => {
+        const d = u.dishes.find((x) => x.can_order_now);
+        if (!d) return;
+        const count = d.usual_quantity > 1 ? ` × ${d.usual_quantity}` : "";
+        setUsual({ say: "My usual, please", title: `${d.name}${count}`, note: `Your usual from ${d.restaurant.name}` });
+      },
+      () => {},
+    );
+    api<Suggestions>("/api/suggestions").then(setFound, () => {});
+  }, []);
+  const picks = (found?.picks ?? []).map((p) => ({
+    say: `${p.name} from ${p.restaurant.name}`,
+    title: p.name,
+    note: `${rupees(p.price)}, ${p.reason}`,
+  }));
+  const weather = found?.weather ? `, ${found.weather.temperature_c}°C and ${found.weather.condition}` : "";
+  return { now: found ? `Good for now (${found.time_of_day}${weather})` : "", ideas: [...(usual ? [usual] : []), ...picks] };
+}
+
+function starters(user: User): string[] {
   const main = {
     nonveg: "Chicken biryani for two",
     eggetarian: "Egg fried rice, not too spicy",
@@ -50,6 +87,14 @@ export function Chat({ user }: { user: User }) {
   const conversation = useRef<string | null>(localStorage.getItem(CHAT_KEY));
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const { now, ideas } = useIdeas();
+  const [aloud, setAloud] = useState(canSpeak && localStorage.getItem(SPEAK_KEY) === "1");
+  const [lang, setLang] = useState<VoiceLang>(localStorage.getItem(LANG_KEY) === "hi-IN" ? "hi-IN" : "en-IN");
+  const speaking = useRef(aloud);
+  speaking.current = aloud;
+  const voice = useDictation(setDraft, (text) => void say(text));
+
+  useEffect(() => stopSpeaking, []);
 
   useEffect(() => {
     api<Cart>("/api/cart").then(setCart, () => {});
@@ -66,7 +111,7 @@ export function Chat({ user }: { user: User }) {
   }, []);
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
+    if (turns.length) end.current?.scrollIntoView({ block: "end" });
   }, [turns, awaiting, busy]);
 
   const patch = useCallback((fn: (t: Turn) => Turn) => {
@@ -108,6 +153,7 @@ export function Chat({ user }: { user: User }) {
           // The preview is dropped if the cart changed again later in the same turn.
           patch((t) => ({ ...t, reply: t.error ? t.reply : e.reply, preview: e.preview }));
           setAwaiting(e.awaiting_confirmation);
+          if (speaking.current) speak(e.reply);
           break;
       }
     },
@@ -117,6 +163,7 @@ export function Chat({ user }: { user: User }) {
   async function say(text: string) {
     const message = text.trim();
     if (!message || busy) return;
+    stopSpeaking();
     setBusy(true);
     setDraft("");
     setAwaiting(null);
@@ -172,12 +219,30 @@ export function Chat({ user }: { user: User }) {
                 </h1>
                 <p className="mt-2 text-muted">Name a dish, a mood, a budget or a time. English or Hinglish.</p>
                 <div className="mt-6 flex flex-wrap gap-2">
-                  {ideas(user).map((i) => (
+                  {starters(user).map((i) => (
                     <button key={i} className="btn-plain font-medium" onClick={() => void say(i)}>
                       {i}
                     </button>
                   ))}
                 </div>
+                {ideas.length > 0 && (
+                  <section aria-label="Suggestions" className="mt-8">
+                    <h2 className="font-semibold">{now || "For you"}</h2>
+                    <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                      {ideas.map((i) => (
+                        <li key={i.say}>
+                          <button
+                            className="h-full w-full cursor-pointer rounded-xl border border-line bg-card p-3 text-left hover:bg-leaf-soft"
+                            onClick={() => void say(i.say)}
+                          >
+                            <span className="block font-semibold">{i.title}</span>
+                            <span className="block text-sm text-muted">{i.note}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </div>
             )}
             {turns.map((t, i) => {
@@ -242,7 +307,27 @@ export function Chat({ user }: { user: User }) {
               >
                 {cartOpen ? "Hide cart" : `Cart: ${cart?.item_count ?? 0}, ${rupees(cart?.total ?? 0)}`}
               </button>
+              {canSpeak && (
+                <label className="flex min-h-9 cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-leaf"
+                    checked={aloud}
+                    onChange={(e) => {
+                      setAloud(e.target.checked);
+                      localStorage.setItem(SPEAK_KEY, e.target.checked ? "1" : "0");
+                      if (!e.target.checked) stopSpeaking();
+                    }}
+                  />
+                  Read aloud
+                </label>
+              )}
             </div>
+            {voice.problem && (
+              <p role="alert" className="mb-2 text-sm text-chilli">
+                {voice.problem}
+              </p>
+            )}
             {cartOpen && <div className="mb-3 max-h-[45vh] overflow-y-auto border-b border-line pb-3 lg:hidden">{panel}</div>}
             <div className="flex items-end gap-2">
               <label htmlFor="message" className="sr-only">
@@ -254,7 +339,7 @@ export function Chat({ user }: { user: User }) {
                 className="field max-h-40 resize-none [field-sizing:content]"
                 rows={1}
                 maxLength={2000}
-                placeholder="What would you like?"
+                placeholder={voice.listening ? "Listening…" : "Ask Genie"}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e: KeyboardEvent) => {
@@ -264,6 +349,36 @@ export function Chat({ user }: { user: User }) {
                   }
                 }}
               />
+              {canListen && (
+                <div className="flex shrink-0 overflow-hidden rounded-xl border border-line">
+                  <button
+                    type="button"
+                    className="min-h-11 cursor-pointer px-2 text-sm font-semibold hover:bg-leaf-soft"
+                    aria-label={`Voice language: ${lang === "hi-IN" ? "Hindi" : "English"}. Switch`}
+                    disabled={voice.listening}
+                    onClick={() => {
+                      const next = lang === "hi-IN" ? "en-IN" : "hi-IN";
+                      setLang(next);
+                      localStorage.setItem(LANG_KEY, next);
+                    }}
+                  >
+                    {lang === "hi-IN" ? "हि" : "EN"}
+                  </button>
+                  <button
+                    type="button"
+                    className={`grid min-h-11 w-11 cursor-pointer place-content-center border-l border-line disabled:opacity-40 ${voice.listening ? "bg-chilli text-white" : "hover:bg-leaf-soft"}`}
+                    aria-label={voice.listening ? "Stop listening" : "Speak your order"}
+                    aria-pressed={voice.listening}
+                    disabled={busy}
+                    onClick={() => (voice.listening ? voice.stop() : voice.start(lang))}
+                  >
+                    <svg viewBox="0 0 24 24" className="size-5 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                      <rect x="9" y="3" width="6" height="11" rx="3" />
+                      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                    </svg>
+                  </button>
+                </div>
+              )}
               <button className="btn-primary" disabled={busy || !draft.trim()}>
                 Send
               </button>

@@ -3,10 +3,21 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type Meta, session, setOnExpired, type User } from "./api";
 import { Auth } from "./Auth";
 import { Chat } from "./Chat";
+import { Connect } from "./Connect";
+import { GuestGroup, HostGroup } from "./Group";
+import { Orders } from "./Orders";
 import { Profile } from "./Profile";
 import { Logo } from "./ui";
 
-const page = () => (window.location.hash === "#profile" ? "profile" : "chat");
+const PAGES = [
+  ["", "Chat"],
+  ["orders", "Orders"],
+  ["group", "Group"],
+  ["connect", "Connect"],
+  ["profile", "Profile"],
+] as const;
+
+const page = () => window.location.hash.slice(1); // "", a page above, or "g/<code>" for a shared group order
 
 export function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -65,40 +76,43 @@ export function App() {
       </main>
     );
   }
+  if (view.startsWith("g/")) {
+    const code = view.slice(2);
+    return <GuestGroup key={code} code={code} meta={meta} user={user} />;
+  }
   if (!user) return <Auth meta={meta} notice={notice} onSignedIn={setUser} />;
 
+  const current = PAGES.some(([id]) => id === view) ? view : "";
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex items-center justify-between gap-3 bg-leaf px-4 py-2 text-white">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 bg-leaf px-4 py-2 text-white">
         <a href="#" className="rounded-lg">
           <Logo light />
         </a>
-        <nav className="flex items-center gap-1 text-sm font-semibold">
-          <a
-            href={view === "profile" ? "#" : "#profile"}
-            className="flex min-h-11 items-center rounded-lg px-3 whitespace-nowrap hover:bg-white/10"
-          >
-            {view === "profile" ? (
-              "Back to chat"
-            ) : (
-              <>
-                Profile
-                <span className="ml-1 hidden font-normal sm:inline">
-                  ({user.locality}, {user.city})
-                </span>
-              </>
-            )}
-          </a>
-          <button className="min-h-11 cursor-pointer rounded-lg px-3 whitespace-nowrap hover:bg-white/10" onClick={() => signOut()}>
-            Sign out
-          </button>
+        <button
+          className="min-h-11 cursor-pointer rounded-lg px-2 text-sm font-semibold whitespace-nowrap hover:bg-white/10 sm:order-last"
+          onClick={() => signOut()}
+        >
+          Sign out
+        </button>
+        <nav aria-label="Pages" className="-mx-2 flex w-full overflow-x-auto text-sm font-semibold sm:mx-0 sm:ml-auto sm:w-auto">
+          {PAGES.map(([id, name]) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              aria-current={current === id ? "page" : undefined}
+              className="flex min-h-11 flex-1 items-center justify-center rounded-lg px-2 whitespace-nowrap underline-offset-8 hover:bg-white/10 aria-[current=page]:underline aria-[current=page]:decoration-turmeric aria-[current=page]:decoration-2 sm:px-3"
+            >
+              {name}
+            </a>
+          ))}
         </nav>
       </header>
-      {view === "profile" ? (
-        <Profile user={user} meta={meta} onSaved={setUser} />
-      ) : (
-        <Chat key={user.id} user={user} />
-      )}
+      {current === "" && <Chat key={user.id} user={user} />}
+      {current === "orders" && <Orders />}
+      {current === "group" && <HostGroup user={user} />}
+      {current === "connect" && <Connect />}
+      {current === "profile" && <Profile user={user} meta={meta} onSaved={setUser} />}
     </div>
   );
 }
