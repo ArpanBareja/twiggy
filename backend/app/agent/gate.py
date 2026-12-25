@@ -36,6 +36,11 @@ _FILLER_WORDS = """
     kar karo kardo dijiye mangwa mangwao abhi है कर दो दीजिए मंगवा
 """
 _FILLER = set(_FILLER_WORDS.split())
+# "do" is Hindi for both "two" and "please do it". It is part of a yes only right after a verb ("kar do")
+# or in "do it". Anywhere else ("do kar do" = make it two) it may be a quantity, so the message is not a yes.
+_DO = {"do", "दो"}
+_BEFORE_DO = {"kar", "mangwa", "कर", "मंगवा"}
+_AFTER_DO = {"it", "this", "that"}
 _NO_WORDS = "no nope nah cancel stop nahi nahin mat dont नहीं मत"
 _NO = set(_NO_WORDS.split())
 
@@ -56,12 +61,23 @@ def confirmation_kind(text: str, total: int | None = None) -> Kind:
     words = [w for w in words if not (amount_named and w == str(total))]
     if not words or len(words) > 12 or any(w not in _YES and w not in _FILLER for w in words):
         return "none"
+    if _may_be_quantity(words):
+        return "none"
     joined = " ".join(words)
     if not (
         set(words) & _YES or any(re.search(rf"(?<!\S){re.escape(p)}(?!\S)", joined) for p in _YES_PHRASES)
     ):
         return "none"
     return "explicit" if amount_named or _EXPLICIT.search(joined) else "weak"
+
+
+def _may_be_quantity(words: list[str]) -> bool:
+    for i, w in enumerate(words):
+        before = words[i - 1] if i else ""
+        after = words[i + 1] if i + 1 < len(words) else ""
+        if w in _DO and before not in _BEFORE_DO and after not in _AFTER_DO:
+            return True
+    return False
 
 
 def is_rejection(text: str) -> bool:

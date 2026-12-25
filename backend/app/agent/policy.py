@@ -52,7 +52,9 @@ _LIST = (
 )
 _ALLERGY = [
     re.compile(rf"\b(?:allergic to|allergy to|intolerant to)\s+{_LIST}\b", re.IGNORECASE),
-    re.compile(rf"\b{_TERM}\s+(?:se\s+)?(?:allergy|allergic|intoleran\w+)\b", re.IGNORECASE),
+    re.compile(
+        rf"\b{_TERM}\s+(?:se\s+|ki\s+)?(?:mujhe\s+)?(?:allergy|allergic|intoleran\w+)\b", re.IGNORECASE
+    ),
 ]
 _AVOID = [
     re.compile(rf"\b(?:no|without|avoid|skip|minus|bina)\s+(?:any\s+)?{_LIST}\b", re.IGNORECASE),
@@ -63,6 +65,23 @@ _RELEASE = re.compile(
     rf"\b(?<!no )(?<!without ){_TERM}\s+(?:is|are)\s+(?:actually\s+)?(?:fine|ok|okay|allowed)\b",
     re.IGNORECASE,
 )
+
+
+# Hindi voice input arrives in Devanagari. These words matter for safety, so code maps them to the romanised
+# forms the patterns above know. The model reads the original text.
+_DEVANAGARI = {
+    "मूंगफली": "mungfali", "मूँगफली": "mungfali", "मुंगफली": "mungfali", "दूध": "doodh", "दही": "dahi",
+    "पनीर": "paneer", "घी": "ghee", "मक्खन": "butter", "मैदा": "maida", "आटा": "atta", "आटे": "atta",
+    "गेहूं": "wheat", "गेहूँ": "wheat", "सोया": "soya", "अंडा": "anda", "अंडे": "anda", "अण्डा": "anda",
+    "काजू": "kaju", "बादाम": "badam", "अखरोट": "walnut", "पिस्ता": "pistachio", "मेवा": "nuts", "मेवे": "nuts",
+    "नट्स": "nuts", "झींगा": "jhinga", "झींगे": "jhinga", "केकड़ा": "crab", "ग्लूटेन": "gluten", "डेयरी": "dairy",
+    "नहीं": "nahi", "नही": "nahi", "मत": "mat", "बिना": "bina", "से": "se", "और": "aur", "या": "ya",
+    "एलर्जी": "allergy", "ऐलर्जी": "allergy", "के": "ke", "की": "ki", "है": "hai",
+}  # fmt: skip
+
+
+def _romanise(text: str) -> str:
+    return re.sub(r"[\u0900-\u0963]+", lambda m: _DEVANAGARI.get(m.group(), m.group()), text)
 
 
 def is_too_vague(text: str) -> bool:
@@ -79,6 +98,7 @@ def is_dangling_reference(text: str) -> bool:
 
 def allergens_named(text: str) -> tuple[list[str], list[str]]:
     """Allergens the message asks to avoid, and those it says are fine after all."""
+    text = _romanise(text)
     avoid: list[str] = []
     for patterns, food_words_count in ((_ALLERGY, True), (_AVOID, False)):
         for pattern in patterns:
