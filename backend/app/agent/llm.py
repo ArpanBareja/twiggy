@@ -95,12 +95,13 @@ async def stream_model(
         max_output_tokens=4000,
         stream=True,
     )
-    async for event in stream:
-        if event.type in ("response.output_text.delta", "response.refusal.delta"):
-            yield event.delta
-        elif event.type == "response.completed":
-            yield _collect(event.response)
-            return
-        elif event.type in ("response.failed", "response.incomplete", "error"):
-            raise ModelFailed(event.type)
+    async with stream:  # closes the connection even when the caller stops early
+        async for event in stream:
+            if event.type in ("response.output_text.delta", "response.refusal.delta"):
+                yield event.delta
+            elif event.type == "response.completed":
+                yield _collect(event.response)
+                return
+            elif event.type in ("response.failed", "response.incomplete", "error"):
+                raise ModelFailed(event.type)
     raise ModelFailed("stream ended early")

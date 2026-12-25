@@ -10,6 +10,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
+from contextlib import aclosing
 from typing import Any
 
 import anyio.to_thread
@@ -48,6 +49,10 @@ def _summary(name: str, ok: bool, data: dict[str, Any]) -> str:
             return f"₹{data['total']}, {data['eta_minutes']} min"
         case "place_order" | "track_order" | "cancel_order":
             return f"{data['order_id']} is {data['status']}"
+        case "get_usuals":
+            return ", ".join(d["name"] for d in data["dishes"]) or "no past orders"
+        case "get_suggestions":
+            return ", ".join(d["name"] for d in data["picks"]) or "no suggestions"
     return "ok"
 
 
@@ -162,19 +167,21 @@ class _Turn:
 
     async def _ask_model(self, items: list[dict], box: Toolbox, *, allow_tools: bool) -> ModelTurn:
         started = False
-        async for part in stream_model(
+        stream = stream_model(
             instructions=SYSTEM_PROMPT, items=items, tools=box.openai_tools, allow_tools=allow_tools
-        ):
-            if isinstance(part, str):
-                if not started and self.reply:
-                    self.say("\n\n")
-                started = True
-                self.say(part)
-            else:
-                self.usage["model_calls"] += 1
-                for k, v in part.usage.items():
-                    self.usage[k] += v
-                return part
+        )
+        async with aclosing(stream):
+            async for part in stream:
+                if isinstance(part, str):
+                    if not started and self.reply:
+                        self.say("\n\n")
+                    started = True
+                    self.say(part)
+                else:
+                    self.usage["model_calls"] += 1
+                    for k, v in part.usage.items():
+                        self.usage[k] += v
+                    return part
         raise ModelFailed("no response")
 
     async def _run_tool(self, box: Toolbox, name: str, raw_args: str) -> dict[str, Any]:
