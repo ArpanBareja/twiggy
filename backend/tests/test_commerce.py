@@ -199,3 +199,20 @@ def test_descriptive_words_are_not_searched_as_names(client, make_user):
         d["name"] for r in search("spicy paneer", min_spice=4)["restaurants"] for d in r["matching_dishes"]
     ]
     assert dishes and all("Paneer" in d for d in dishes)
+
+
+def test_a_closed_restaurant_asked_for_by_name_is_reported_as_closed(client, make_user):
+    auth = make_user(city="Delhi")
+    for query in ("Sweet Kitchen 39", "gulab jamun from Sweet Kitchen 39"):
+        r = client.get("/api/restaurants", headers=auth, params={"query": query}).json()
+        assert any("Sweet Kitchen 39 (R039) is closed" in n for n in r["notes"]), r["notes"]
+        assert "R039" not in {x["id"] for x in r["restaurants"]}
+
+
+def test_something_sweet_means_desserts_not_a_restaurant_name(client, make_user):
+    auth = make_user(allergens=["nuts"])
+    for query in ("sweet", "something sweet", "meetha"):
+        found = client.get("/api/restaurants", headers=auth, params={"query": query}).json()["restaurants"]
+        assert found and {r["cuisine"] for r in found} == {"Desserts"}
+    named = client.get("/api/restaurants", headers=auth, params={"query": "Sweet Corner 85"}).json()
+    assert named["restaurants"][0]["id"] == "R085"

@@ -36,6 +36,7 @@ _STOPWORDS = {
 # nothing, so they are dropped and the caller is pointed to the filter that does the job.
 _SPICY = {"spicy", "hot", "teekha", "tikha", "fiery"}
 _MILD = {"mild", "light", "halka", "bland"}
+_SWEET = {"sweet", "sweets", "dessert", "desserts", "meetha", "mitha", "mithai", "treat"}
 _DESCRIPTIVE = _SPICY | _MILD | {
     "vegetarian", "nonveg", "non", "jain", "eggetarian", "breakfast", "lunch", "dinner", "snack", "snacks",
     "meal", "meals", "khana", "nice", "good", "best", "tasty", "cheap", "quick", "fast", "options", "option",
@@ -67,6 +68,8 @@ def _words(text: str) -> list[str]:
 def _clean(q: str) -> str | None:
     """The part of the query that can name a restaurant, dish or cuisine, or None if there is none."""
     kept = [w for w in _words(_LIMITS.sub(" ", q)) if w not in _STOPWORDS and w not in _DESCRIPTIVE]
+    if kept and set(kept) <= _SWEET:
+        return "desserts"  # a kind of food, not the restaurant "Sweet Corner 85"
     return None if kept in ([], ["veg"]) else " ".join(kept)
 
 
@@ -87,6 +90,11 @@ def _query_notes(p: "SearchParams", q: str | None) -> list[str]:
 def name_score(query: str, name: str) -> float:
     q, n = query.lower().strip(), name.lower()
     return max(fuzz.token_set_ratio(q, n), fuzz.ratio(q, n))
+
+
+def _names(query: str, name: str) -> bool:
+    """The query contains the full restaurant name, number included ("gulab jamun Sweet Kitchen 39")."""
+    return set(_words(name)) <= set(_words(query))
 
 
 def _dish_base(name: str) -> str:
@@ -122,6 +130,7 @@ class SearchParams:
 class _Pass:
     rows: list[tuple[float, dict[str, Any]]] = field(default_factory=list)
     closed: int = 0
+    closed_by_name: list[str] = field(default_factory=list)  # closed, and the query named them
     dishes_excluded_by_profile: int = 0
     restaurants_without_compatible: int = 0
 
@@ -202,7 +211,10 @@ def _run(
             continue
         open_now = is_open_now(r.is_open, r.open_hours)
         if p.open_now and not open_now:
-            out.closed += 1
+            if match_type == "restaurant" and _names(q or "", r.name):
+                out.closed_by_name.append(f"{r.name} ({r.id})")
+            else:
+                out.closed += 1
             continue
 
         out.rows.append(
@@ -248,6 +260,11 @@ def search_restaurants(db: Session, user: User, p: SearchParams, c: Constraints)
     out = [row for _, row in rows[: max(1, min(p.limit, 50))]]
 
     notes = _query_notes(p, q)
+    if main.closed_by_name:
+        notes.append(
+            f"{', '.join(main.closed_by_name)} is closed right now and takes no orders. Tell the user that, "
+            "then offer something similar that is open."
+        )
     if main.closed:
         notes.append(f"{main.closed} other matching restaurant(s) are closed right now and were left out.")
     if q and main.dishes_excluded_by_profile:
@@ -271,7 +288,7 @@ def search_restaurants(db: Session, user: User, p: SearchParams, c: Constraints)
             "(match_type=related): tell the user it is not an exact match before suggesting them."
         )
     if q and not out:
-        best = closest_names(restaurants, q)
+        best = [] if main.closed_by_name else closest_names(restaurants, q)
         if not main.dishes_excluded_by_profile and best and best[0]["match_score"] >= 55:
             notes.append(
                 "No restaurant matched. If the user named a restaurant, ask which one they meant: "
