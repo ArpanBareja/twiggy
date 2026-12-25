@@ -187,3 +187,47 @@ class Profile(BaseModel):
     city: str
     locality: str
     address_line: str
+
+
+class UsualDish(BaseModel):
+    dish_id: str
+    name: str
+    price: int
+    restaurant: RestaurantBrief
+    times_ordered: int
+    usual_quantity: int
+    can_order_now: bool
+    problem: str | None = Field(description="Why it cannot be ordered now, if so.")
+
+
+class UsualRestaurant(RestaurantBrief):
+    times_ordered: int
+
+
+class Usuals(BaseModel):
+    order_count: int
+    dishes: list[UsualDish]
+    restaurants: list[UsualRestaurant]
+
+
+class Weather(BaseModel):
+    temperature_c: int
+    condition: Literal["rainy", "hot", "cold", "mild"]
+
+
+class SuggestedDish(BaseModel):
+    dish_id: str
+    name: str
+    price: int
+    rating: float
+    spice_level: int
+    restaurant: RestaurantBrief
+    eta_minutes: int
+    reason: str
+
+
+class Suggestions(BaseModel):
+    city: str
+    time_of_day: str
+    weather: Weather | None = Field(description="None when the weather service is unavailable.")
+    picks: list[SuggestedDish]

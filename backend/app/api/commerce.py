@@ -3,10 +3,11 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.auth.deps import current_user
-from app.db import get_db
+from app import live
+from app.auth.deps import current_user, current_user_id
+from app.db import SessionLocal, get_db
 from app.domain import cart as cart_domain
-from app.domain import confirmation, orders
+from app.domain import confirmation, memory, orders, suggestions
 from app.domain.catalog import get_menu
 from app.domain.search import SearchParams, search_restaurants
 from app.models import User
@@ -135,3 +136,25 @@ def get_order(order_id: str, user: User = Depends(current_user), db: Session = D
 @router.post("/orders/{order_id}/cancel")
 def cancel(order_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return orders.cancel_order(db, user, order_id)
+
+
+@router.get("/orders/{order_id}/events")
+def follow_order(order_id: str, user_id: str = Depends(current_user_id)):
+    """Live tracking: an `order` event now and at every change, until it is delivered or cancelled."""
+
+    def load():
+        with SessionLocal() as db:
+            return orders.live_state(orders.get_order(db, db.get(User, user_id), order_id))
+
+    order, _, _ = load()  # 404 before streaming
+    return live.stream(live.follow("order", orders.topic(order["order_id"]), load))
+
+
+@router.get("/usuals")
+def usuals(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return memory.get_usuals(db, user)
+
+
+@router.get("/suggestions")
+def suggest(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return suggestions.get_suggestions(db, user)

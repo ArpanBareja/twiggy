@@ -15,6 +15,7 @@ from app.models import Dish, Restaurant
 TOOLS = {
     "search_restaurants", "get_menu", "add_to_cart", "update_cart_item", "view_cart",
     "preview_order", "place_order", "track_order", "cancel_order", "get_my_profile",
+    "get_usuals", "get_suggestions",
 }  # fmt: skip
 
 

@@ -10,7 +10,7 @@ from slowapi.errors import RateLimitExceeded
 from starlette.routing import Route
 from starlette.staticfiles import StaticFiles
 
-from app.api import auth, chat, commerce, meta
+from app.api import auth, chat, commerce, groups, meta
 from app.config import get_settings
 from app.domain.errors import DomainError
 from app.limiter import limiter
@@ -58,6 +58,7 @@ def create_app() -> FastAPI:
     app.include_router(meta.router)
     app.include_router(auth.router)
     app.include_router(commerce.router)
+    app.include_router(groups.router)
     app.include_router(chat.router)
     app.router.routes.append(Route("/mcp", endpoint=mcp_endpoint, include_in_schema=False))
     app.router.routes.append(Route("/mcp/", endpoint=mcp_endpoint, include_in_schema=False))

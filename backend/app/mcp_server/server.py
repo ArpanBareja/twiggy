@@ -1,4 +1,4 @@
-"""The Twiggy MCP server: 10 typed tools over Streamable HTTP, authenticated per user.
+"""The Twiggy MCP server: 12 typed tools over Streamable HTTP, authenticated per user.
 
 Every tool is a thin adapter over app.domain, so the rules are exactly those of the REST API.
 Refusals come back as tool errors (isError=true) with the same typed body:
@@ -25,10 +25,19 @@ from app.auth.deps import resolve_user
 from app.config import get_settings
 from app.db import SessionLocal
 from app.domain import cart as cart_domain
-from app.domain import catalog, confirmation, orders, search
+from app.domain import catalog, confirmation, memory, orders, search, suggestions
 from app.domain.errors import DomainError
 from app.domain.views import profile_view
-from app.mcp_server.schemas import CartView, Menu, OrderPreview, OrderView, Profile, SearchResult
+from app.mcp_server.schemas import (
+    CartView,
+    Menu,
+    OrderPreview,
+    OrderView,
+    Profile,
+    SearchResult,
+    Suggestions,
+    Usuals,
+)
 from app.models import User
 
 INSTRUCTIONS = """\
@@ -302,6 +311,22 @@ def create_mcp_server() -> MCPServer:
     def get_my_profile() -> Profile:
         """Show the user's diet, allergens, budget and delivery address. The user edits these in the app."""
         return _run(Profile, lambda _db, user: profile_view(user))
+
+    @mcp.tool(title="Get my usuals", annotations=READ)
+    def get_usuals() -> Usuals:
+        """Show what the user orders most, from past orders. For "my usual" or "same as last time".
+
+        Dishes with can_order_now=false have a `problem`, for example a closed restaurant or a new allergy.
+        """
+        return _run(Usuals, memory.get_usuals)
+
+    @mcp.tool(title="Get suggestions", annotations=READ)
+    def get_suggestions() -> Suggestions:
+        """Suggest dishes for the current time of day and the weather in the user's city.
+
+        Every pick fits the user's diet, allergens and budget and comes from a restaurant that is open now.
+        """
+        return _run(Suggestions, suggestions.get_suggestions)
 
     return mcp
 

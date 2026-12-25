@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.security import API_TOKEN_PREFIX, decode_jwt
 from app.auth.service import user_for_api_token
-from app.db import get_db
+from app.db import SessionLocal, get_db
 from app.domain.errors import DomainError
 from app.models import User
 
@@ -49,3 +49,22 @@ def current_user(
     if user is None:
         raise Unauthorized("UNAUTHORIZED", "Missing or invalid bearer token.")
     return user
+
+
+def current_user_id(
+    request: Request, _creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme)
+) -> str:
+    """Like current_user, but holds no database connection afterwards. For long streams."""
+    with SessionLocal() as db:
+        user = resolve_user(db, bearer_token(request))
+        if user is None:
+            raise Unauthorized("UNAUTHORIZED", "Missing or invalid bearer token.")
+        return user.id
+
+
+def optional_user(
+    request: Request,
+    _creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User | None:
+    return resolve_user(db, bearer_token(request))

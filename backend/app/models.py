@@ -186,3 +186,69 @@ class Conversation(Base):
     state: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class GroupCart(Base):
+    """A shared cart at one restaurant. Friends join with the code; the host pays and confirms."""
+
+    __tablename__ = "group_carts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    code: Mapped[str] = mapped_column(String(24), unique=True, index=True)
+    host_user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    status: Mapped[str] = mapped_column(String(12), default="OPEN")  # OPEN, ORDERED or CANCELLED
+    order_id: Mapped[str | None] = mapped_column(ForeignKey("orders.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    host: Mapped[User] = relationship()
+    restaurant: Mapped[Restaurant] = relationship()
+    order: Mapped[Order | None] = relationship()
+    members: Mapped[list["GroupMember"]] = relationship(
+        back_populates="group", cascade="all, delete-orphan", order_by="GroupMember.joined_at"
+    )
+
+
+class GroupMember(Base):
+    """Someone eating. Guests need no account: a random token (stored hashed) lets them edit their items."""
+
+    __tablename__ = "group_members"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    group_id: Mapped[str] = mapped_column(ForeignKey("group_carts.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+    is_host: Mapped[bool] = mapped_column(Boolean, default=False)
+    diet: Mapped[str] = mapped_column(String(20), default="nonveg")
+    allergens: Mapped[list[str]] = mapped_column(JSON, default=list)
+    token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    group: Mapped[GroupCart] = relationship(back_populates="members")
+    items: Mapped[list["GroupItem"]] = relationship(
+        back_populates="member", cascade="all, delete-orphan", order_by="GroupItem.id"
+    )
+
+
+class GroupItem(Base):
+    __tablename__ = "group_items"
+    __table_args__ = (UniqueConstraint("member_id", "dish_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    member_id: Mapped[str] = mapped_column(ForeignKey("group_members.id", ondelete="CASCADE"), index=True)
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"))
+    quantity: Mapped[int] = mapped_column(Integer)
+
+    member: Mapped[GroupMember] = relationship(back_populates="items")
+    dish: Mapped[Dish] = relationship()
+
+
+class GroupPreview(Base):
+    """Marks a preview as made from a group cart, so place_order re-checks the group and not the own cart."""
+
+    __tablename__ = "group_previews"
+
+    preview_id: Mapped[str] = mapped_column(
+        ForeignKey("order_previews.id", ondelete="CASCADE"), primary_key=True
+    )
+    group_id: Mapped[str] = mapped_column(ForeignKey("group_carts.id", ondelete="CASCADE"))

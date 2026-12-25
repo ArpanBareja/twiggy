@@ -177,3 +177,37 @@ class PlaceOrderIn(BaseModel):
 
 class TokenCreateIn(BaseModel):
     label: str = Field(default="MCP client", max_length=100)
+
+
+class GroupStartIn(BaseModel):
+    restaurant_id: str
+
+
+class GroupJoinIn(BaseModel):
+    """Guests give a name and what they cannot eat. No account needed."""
+
+    name: str = Field(min_length=1, max_length=40)
+    diet: str = "nonveg"
+    allergens: list[str] = Field(default_factory=list)
+
+    @field_validator("name")
+    @classmethod
+    def v_name(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("enter a name")
+        return v
+
+    @field_validator("diet")
+    @classmethod
+    def v_diet(cls, v):
+        return check_diet(v)
+
+    @field_validator("allergens", mode="before")
+    @classmethod
+    def v_allergens(cls, v):
+        return check_allergens(v) or []
+
+
+class GroupItemIn(BaseModel):
+    quantity: int = Field(ge=0)
