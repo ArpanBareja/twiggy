@@ -1,7 +1,7 @@
 """Ideas for right now, from the time of day (IST) and the weather in the user's city.
 
-Weather comes from Open-Meteo (free, no key). Only the city centre's coordinates are sent, never the user's
-address. If the service is slow or down, suggestions fall back to the time of day.
+Weather comes from Open-Meteo, or MET Norway when that fails (both free, no key). Only the city centre's
+coordinates are sent, never the user's address. Without weather, suggestions use the time of day.
 Picks pass the same rules as search: the user's diet, allergens, city, open restaurants and budget.
 """
 
@@ -24,44 +24,77 @@ from app.models import Dish, Restaurant, User
 
 log = logging.getLogger(__name__)
 
-WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
+OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+MET_NORWAY_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
+USER_AGENT = "food-suggestions/1.0"
 WEATHER_TTL_SECONDS = 900
+RETRY_SECONDS = 120  # after a failure
+STALE_SECONDS = 3 * 3600
 WEATHER_TIMEOUT_SECONDS = 2.5
 HOT_C, COLD_C = 32, 18
 _RAIN_CODES = {*range(51, 68), *range(80, 83), *range(95, 100)}  # WMO: drizzle, rain, showers, thunder
 
-_weather_cache: dict[str, tuple[float, dict[str, Any] | None]] = {}
+
+@dataclass
+class _Reading:
+    weather: dict[str, Any] | None
+    measured: float  # when the weather was fetched
+    checked: float  # when we last asked
 
 
-def _fetch_weather(city: str) -> dict[str, Any]:
-    centre = LOCALITIES[city][0]
-    r = httpx.get(
-        WEATHER_URL,
-        params={
-            "latitude": centre.lat,
-            "longitude": centre.lng,
-            "current": "temperature_2m,precipitation,weather_code",
-        },
-        timeout=WEATHER_TIMEOUT_SECONDS,
-    )
-    r.raise_for_status()
-    now = r.json()["current"]
-    temp = round(now["temperature_2m"])
-    raining = now["precipitation"] > 0 or now["weather_code"] in _RAIN_CODES
+_weather_cache: dict[str, _Reading] = {}
+
+
+def _describe(temperature: float, raining: bool) -> dict[str, Any]:
+    temp = round(temperature)
     kind = "rainy" if raining else "hot" if temp >= HOT_C else "cold" if temp <= COLD_C else "mild"
     return {"temperature_c": temp, "condition": kind}
 
 
+def _get(url: str, params: dict[str, Any]) -> dict[str, Any]:
+    r = httpx.get(url, params=params, timeout=WEATHER_TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT})
+    r.raise_for_status()
+    return r.json()
+
+
+def _open_meteo(lat: float, lng: float) -> dict[str, Any]:
+    params = {"latitude": lat, "longitude": lng, "current": "temperature_2m,precipitation,weather_code"}
+    now = _get(OPEN_METEO_URL, params)["current"]
+    return _describe(now["temperature_2m"], now["precipitation"] > 0 or now["weather_code"] in _RAIN_CODES)
+
+
+def _met_norway(lat: float, lng: float) -> dict[str, Any]:
+    now = _get(MET_NORWAY_URL, {"lat": lat, "lon": lng})["properties"]["timeseries"][0]["data"]
+    hour = now["next_1_hours"]
+    raining = hour["details"].get("precipitation_amount", 0) > 0 or "rain" in hour["summary"]["symbol_code"]
+    return _describe(now["instant"]["details"]["air_temperature"], raining)
+
+
 def city_weather(city: str) -> dict[str, Any] | None:
-    cached = _weather_cache.get(city)
-    if cached and time.monotonic() - cached[0] < WEATHER_TTL_SECONDS:
-        return cached[1]
-    try:
-        weather = _fetch_weather(city)
-    except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
-        log.warning("No weather for %s: %s", city, type(exc).__name__)
-        weather = None  # remembered as well, so an outage does not slow down every request
-    _weather_cache[city] = (time.monotonic(), weather)
+    """The weather now, or None. Never raises: suggestions work without it."""
+    now = time.monotonic()
+    last = _weather_cache.get(city)
+    if last and now - last.checked < (
+        WEATHER_TTL_SECONDS if last.checked == last.measured else RETRY_SECONDS
+    ):
+        return last.weather
+    centre = LOCALITIES[city][0]
+    # Open-Meteo limits calls per IP address, and on shared hosting others can use that up.
+    for source in (_open_meteo, _met_norway):
+        try:
+            weather = source(centre.lat, centre.lng)
+        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+            log.warning("No weather for %s from %s: %s", city, source.__name__, type(exc).__name__)
+            continue
+        _weather_cache[city] = _Reading(weather, measured=now, checked=now)
+        return weather
+    # Both failed: use the last reading while it is recent, and do not ask again on every request.
+    if last and last.weather and now - last.measured < STALE_SECONDS:
+        weather = last.weather
+        measured = last.measured
+    else:
+        weather, measured = None, -1.0
+    _weather_cache[city] = _Reading(weather, measured=measured, checked=now)
     return weather
 
 

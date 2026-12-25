@@ -103,8 +103,8 @@ def weather(monkeypatch):
     calls = []
 
     def _set(temp=None, code=0, rain=0.0):
-        def fake_get(url, *, params, timeout):
-            calls.append(params)
+        def fake_get(url, *, params, timeout, headers):
+            calls.append((url, params))
             if temp is None:
                 raise httpx.ConnectTimeout("down")
             now = {"temperature_2m": temp, "precipitation": rain, "weather_code": code}
@@ -152,8 +152,34 @@ def test_weather_outage_is_harmless_cached_and_sends_no_address(client, make_use
     for _ in range(2):
         s = client.get("/api/suggestions", headers=auth).json()
         assert s["weather"] is None and s["picks"]
-    assert len(calls) == 1
-    assert (calls[0]["latitude"], calls[0]["longitude"]) == (12.9680, 77.5871)  # the city centre
+    assert len(calls) == 2  # each source once, although there were two requests
+    centre = (12.9680, 77.5871)
+    assert tuple(calls[0][1].values())[:2] == centre and tuple(calls[1][1].values()) == centre
+
+
+def test_second_source_and_last_reading_are_used(client, make_user, weather, monkeypatch):
+    """In production Open-Meteo answered 429: its limit is per IP address, and hosts share those."""
+
+    def met_only(url, **_):
+        request = httpx.Request("GET", url)
+        if "open-meteo" in url:
+            return httpx.Response(429, request=request)
+        hour = {"summary": {"symbol_code": "lightrain"}, "details": {"precipitation_amount": 0.4}}
+        now = {"instant": {"details": {"air_temperature": 23.6}}, "next_1_hours": hour}
+        return httpx.Response(200, json={"properties": {"timeseries": [{"data": now}]}}, request=request)
+
+    weather(None)
+    monkeypatch.setattr(suggestions.httpx, "get", met_only)
+    rainy = {"temperature_c": 24, "condition": "rainy"}
+    assert suggestions.city_weather("Pune") == rainy
+    weather(None)  # now both are down
+    reading = suggestions._weather_cache["Pune"]
+    reading.measured = reading.checked = reading.checked - suggestions.WEATHER_TTL_SECONDS - 1
+    assert suggestions.city_weather("Pune") == rainy
+    reading = suggestions._weather_cache["Pune"]
+    reading.measured -= suggestions.STALE_SECONDS
+    reading.checked -= suggestions.RETRY_SECONDS + 1
+    assert suggestions.city_weather("Pune") is None
 
 
 def test_time_of_day(client, make_user, weather, lunchtime):
