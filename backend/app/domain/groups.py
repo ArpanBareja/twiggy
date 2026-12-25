@@ -186,7 +186,7 @@ def find_member(g: GroupCart, *, token: str | None, user: User | None) -> GroupM
 def _require_member(g: GroupCart, token: str | None, user: User | None) -> GroupMember:
     member = find_member(g, token=token, user=user)
     if member is None:
-        raise DomainError("JOIN_FIRST", "Join this group order first.", http_status=401)
+        raise Forbidden("JOIN_FIRST", "Join this group order first.")
     return member
 
 

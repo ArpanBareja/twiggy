@@ -115,8 +115,8 @@ def test_only_the_host_orders_and_guests_edit_only_their_own(client, group, plac
         path = f"/api/groups/{code}" + ("/preview" if call == client.post else "")
         assert call(path, headers=stranger).status_code == 403
         assert call(path, headers=ravi).status_code == 401
-    assert put(client, code, {}, place["veg"]).status_code == 401
-    assert put(client, code, {"X-Group-Token": "grp_wrong"}, place["veg"]).status_code == 401
+    assert put(client, code, {}, place["veg"]).status_code == 403
+    assert put(client, code, {"X-Group-Token": "grp_wrong"}, place["veg"]).status_code == 403
     # Another user's confirmation id is useless.
     p = client.post(f"/api/groups/{code}/preview", headers=host).json()
     r = client.post("/api/orders", headers=stranger, json={"confirmation_id": p["confirmation_id"]})
