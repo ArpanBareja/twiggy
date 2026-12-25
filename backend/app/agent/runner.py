@@ -19,7 +19,7 @@ import openai
 from app.agent import store
 from app.agent.gate import ConfirmationGate
 from app.agent.llm import ModelFailed, ModelTurn, stream_model
-from app.agent.policy import CART_TOOLS, allergens_named, clarify_directive
+from app.agent.policy import CART_TOOLS, allergens_named, clarify_directive, reply_language
 from app.agent.prompt import SYSTEM_PROMPT
 from app.agent.toolbox import Toolbox, open_toolbox
 from app.config import get_settings
@@ -143,6 +143,9 @@ class _Turn:
                     "You already asked a question. If this message answers it, act now without asking "
                     "another: choose something sensible, say what you assumed, and preview it."
                 )
+
+        if language := reply_language(self.text):
+            directives.append(language)
 
         history = store.model_history(self.turns)
         prompt = [_context(profile, cart, self.avoid, directives), {"role": "user", "content": self.text}]

@@ -11,7 +11,7 @@ import pytest
 from app.agent import runner
 from app.agent.gate import confirmation_kind, is_rejection
 from app.agent.llm import ModelTurn, ToolCall
-from app.agent.policy import allergens_named, is_dangling_reference, is_too_vague
+from app.agent.policy import allergens_named, is_dangling_reference, is_too_vague, reply_language
 from app.config import get_settings
 from tests.test_mcp import find_dish
 
@@ -96,6 +96,16 @@ def test_dangling_reference():
 )
 def test_allergens_named(text, avoid):
     assert allergens_named(text)[0] == avoid
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [("do kar do", "Hinglish"), ("ek masala dosa mangwa do", "Hinglish"), ("haan ji", "Hinglish"),
+     ("कुछ तीखा खाना है", "Devanagari"), ("make it two", None), ("do it", None), ("the main course", None)],
+)  # fmt: skip
+def test_reply_language(text, language):
+    got = reply_language(text)
+    assert got is None if language is None else language in got
 
 
 def test_allergen_release():

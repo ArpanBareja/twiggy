@@ -96,6 +96,27 @@ def is_dangling_reference(text: str) -> bool:
     return bool(_REFERENCE.match(text.strip()))
 
 
+# Words that only occur in Hinglish. Words that are also English ("do", "main", "the") are left out.
+_HINGLISH_WORDS = """
+    hai hain mujhe chahiye kuch bhai yaar kar karo kardo mangwa mangwao mangwana khana khane khani khilao
+    khaunga khaungi teekha tikha meetha halka accha acha achha nahi nahin haan haanji theek thik aur wala wali
+    ke ki ka ko se mein tak andar bina ek teen chaar paanch batao dedo dijiye rehne mann bhookh isko usko
+"""
+_HINGLISH = set(_HINGLISH_WORDS.split())
+
+
+def reply_language(text: str) -> str | None:
+    """Say which language to answer in when code can tell.
+
+    Left to itself, the model sometimes answered Hinglish in Tamil to a user in Chennai, or in Bengali.
+    """
+    if re.search(r"[\u0900-\u097F]", text):
+        return "The user wrote in Hindi. Reply in Hindi, in Devanagari."
+    if set(re.findall(r"[a-z]+", text.lower())) & _HINGLISH:
+        return "The user wrote in Hinglish. Reply in Hinglish: Hindi in Latin letters, no other language."
+    return None
+
+
 def allergens_named(text: str) -> tuple[list[str], list[str]]:
     """Allergens the message asks to avoid, and those it says are fine after all."""
     text = _romanise(text)
