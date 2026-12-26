@@ -219,16 +219,16 @@ CI runs lint and the full suite on both SQLite and Postgres.
 
 **In the product:** Genie runs on OpenAI's `gpt-6-luna`. The rules on diet, allergies and confirmation are ordinary code and do not depend on the model.
 
-**In development:** this project was built with Claude Code, Anthropic's coding agent. It wrote most of the code, tests and documentation, and every commit names it as co-author.
+**In development:** this project was built with AI assistance. Claude Code, Anthropic's coding agent, was used for code, tests and documentation in every part below, and the commits name it as co-author.
 
-| Part | What AI did | How it was checked |
+| Part | Where AI assisted | How it was checked |
 |---|---|---|
-| Rules, REST API, database | Wrote the code and tests | 213 automated tests, run on SQLite and Postgres in CI |
-| MCP server | Wrote the tools and descriptions | Tests over HTTP, and a 25-step rehearsal against the live site |
-| Genie | Wrote the agent, prompt and confirmation gate | Evals with the real model, judged by code against the raw dataset |
-| Web app | Wrote the pages | Scripted browser run-throughs, locally and on the live site |
-| Evals | Wrote the cases, the checks and the log | Failures were traced to their cause, including mistakes in the checks themselves |
-| Deployment | Wrote the Dockerfile and CI, started deploys | Health, MCP and Genie checks on the live site |
+| Rules, REST API, database | Code and tests | 213 automated tests, run on SQLite and Postgres in CI |
+| MCP server | Tools and their descriptions | Tests over HTTP, and a 25-step rehearsal against the live site |
+| Genie | Agent, prompt and confirmation gate | Evals with the real model, judged by code against the raw dataset |
+| Web app | Pages | Scripted browser run-throughs, locally and on the live site |
+| Evals | Cases, checks and the log | Failures were traced to their cause, including mistakes in the checks themselves |
+| Deployment | Dockerfile, CI and starting deploys | Health, MCP and Genie checks on the live site |
 
 **Where AI got it wrong:** its first confirmation gate read "do kar do" ("make it two") as a yes and placed an order. Some of its eval expectations were wrong too. [EVAL_LOG.md](EVAL_LOG.md) lists each case and its fix.
 
