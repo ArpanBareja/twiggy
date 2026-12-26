@@ -37,7 +37,7 @@ This account is shared, so its cart, orders and profile may have been changed by
 |---|---|
 | Sign-up, login, profile, MCP tokens | Done |
 | Restaurants, menus, cart, orders, simulated delivery status | Done |
-| MCP server: 12 tools, a login for each user, confirmation flow | Done. Tested with automated MCP clients, not yet by hand in Claude Desktop, Cursor or Inspector |
+| MCP server: 12 tools, a login for each user, confirmation flow | Done. Tested with automated MCP clients and [by hand in Claude Code](#mcp-server), not yet in Claude Desktop, Cursor or Inspector |
 | Genie chat: streaming, visible tool calls, multi-turn edits | Done |
 | Diet, allergy, budget, closed-restaurant and prompt-injection rules | Done, enforced on the server |
 | Evals | Done, one command |
@@ -134,6 +134,16 @@ Streamable HTTP at `https://twiggy-pzt4.onrender.com/mcp`, with a bearer token (
 | `get_suggestions` | Dishes for the time of day and the weather |
 
 Every tool has an input and an output schema. Refusals are tool errors with a typed body, for example `ALLERGEN_CONFLICT` with safe alternatives.
+
+**Claude Code:**
+
+```bash
+claude mcp add --transport http twiggy https://twiggy-pzt4.onrender.com/mcp --header "Authorization: Bearer tg_..."
+```
+
+An order placed from Claude Code against the live server, only after a yes:
+
+![Claude Code asks before ordering one Rava Upma for ₹272, the user says yes, and place_order returns an order id](docs/claude-code-order.png)
 
 **MCP Inspector:** run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the URL and add the header `Authorization: Bearer tg_...`.
 
