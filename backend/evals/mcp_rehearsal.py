@@ -6,6 +6,7 @@ Mirrors the kind of checks an outside test would make. Every user it creates is 
 """
 
 import argparse
+import json
 import sys
 from typing import Any
 
@@ -31,8 +32,9 @@ class Agent:
         return r.json()["result"]
 
     def call(self, tool: str, **args: Any) -> dict[str, Any]:
-        """The tool's structured result. A refusal is {"error": {"code", ...}}."""
-        return self.rpc("tools/call", name=tool, arguments=args)["structuredContent"]
+        """The tool's result. A refusal is {"error": {"code", ...}}, sent as JSON text."""
+        result = self.rpc("tools/call", name=tool, arguments=args)
+        return result.get("structuredContent") or json.loads(result["content"][0]["text"])
 
     def refused(self, tool: str, **args: Any) -> str | None:
         return self.call(tool, **args).get("error", {}).get("code")

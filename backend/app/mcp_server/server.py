@@ -1,7 +1,7 @@
 """The Twiggy MCP server: 12 typed tools over Streamable HTTP, authenticated per user.
 
 Every tool is a thin adapter over app.domain, so the rules are exactly those of the REST API.
-Refusals come back as tool errors (isError=true) with the same typed body:
+Refusals come back as tool errors (isError=true) whose text is the same typed body, as JSON:
 {"error": {"code", "message", "alternatives", "details"}}.
 """
 
@@ -96,12 +96,10 @@ class UserTokenVerifier:
 
 
 def _error_result(exc: DomainError) -> CallToolResult:
-    body = {"error": exc.to_dict()}
-    return CallToolResult(
-        content=[TextContent(type="text", text=json.dumps(body, ensure_ascii=False))],
-        structured_content=body,
-        is_error=True,
-    )
+    # Text only. Some clients (MCP Inspector) check structured content against the tool's output schema
+    # even for errors, and then show a schema failure instead of the refusal.
+    text = json.dumps({"error": exc.to_dict()}, ensure_ascii=False)
+    return CallToolResult(content=[TextContent(type="text", text=text)], is_error=True)
 
 
 def _run(model: type[BaseModel], fn: Callable[[Session, User], dict[str, Any]]) -> Any:

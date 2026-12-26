@@ -82,6 +82,23 @@ def test_every_tool_is_typed_and_described(client, make_user):
     assert "address" not in json.dumps([t["inputSchema"] for t in tools.values()]).lower()
 
 
+def test_refusals_are_text_only(client, make_user):
+    """MCP Inspector checks structured content against the output schema even when isError is true.
+
+    A refusal sent that way was shown as "data must have required property 'restaurant'".
+    """
+    auth = make_user(diet="veg", allergens=["peanut"])
+    peanut = find_dish(lambda d: d.veg_type == "veg" and "peanut" in d.allergens)
+    refusals = {
+        "ALLERGEN_CONFLICT": ("add_to_cart", {"dish_id": peanut.id}),
+        "INVALID_CONFIRMATION": ("place_order", {"confirmation_id": "cnf_fake"}),
+    }
+    for code, (tool, args) in refusals.items():
+        result = rpc(client, auth, "tools/call", {"name": tool, "arguments": args}).json()["result"]
+        assert result["isError"] is True and result.get("structuredContent") is None
+        assert json.loads(result["content"][0]["text"])["error"]["code"] == code
+
+
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
 def test_sdk_client_runs_the_whole_flow(live_server, make_user, mode):
     """The official client validates each result against the tool's outputSchema."""

@@ -37,7 +37,7 @@ This account is shared, so its cart, orders and profile may have been changed by
 |---|---|
 | Sign-up, login, profile, MCP tokens | Done |
 | Restaurants, menus, cart, orders, simulated delivery status | Done |
-| MCP server: 12 tools, a login for each user, confirmation flow | Done. Tested with automated MCP clients and [by hand in Claude Code](#mcp-server), not yet in Claude Desktop, Cursor or Inspector |
+| MCP server: 12 tools, a login for each user, confirmation flow | Done. Tested with MCP Inspector (command line) and [by hand in Claude Code](#mcp-server), not yet in Claude Desktop or Cursor |
 | Genie chat: streaming, visible tool calls, multi-turn edits | Done |
 | Diet, allergy, budget, closed-restaurant and prompt-injection rules | Done, enforced on the server |
 | Evals | Done, one command |
@@ -133,7 +133,7 @@ Streamable HTTP at `https://twiggy-pzt4.onrender.com/mcp`, with a bearer token (
 | `get_usuals` | What the user orders most, and whether it can be ordered now |
 | `get_suggestions` | Dishes for the time of day and the weather |
 
-Every tool has an input and an output schema. Refusals are tool errors with a typed body, for example `ALLERGEN_CONFLICT` with safe alternatives.
+Every tool has an input and an output schema. Refusals are tool errors with a typed body as JSON text, for example `ALLERGEN_CONFLICT` with safe alternatives.
 
 **Claude Code:**
 
@@ -145,7 +145,14 @@ An order placed from Claude Code against the live server, only after a yes:
 
 ![Claude Code asks before ordering one Rava Upma for ₹272, the user says yes, and place_order returns an order id](docs/claude-code-order.png)
 
-**MCP Inspector:** run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the URL and add the header `Authorization: Bearer tg_...`.
+**MCP Inspector:** run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the URL and add the header `Authorization: Bearer tg_...`. Or from a terminal:
+
+```bash
+npx @modelcontextprotocol/inspector --cli https://twiggy-pzt4.onrender.com/mcp --transport http \
+  --header "Authorization: Bearer tg_..." --method tools/call --tool-name add_to_cart --tool-arg dish_id=D0010
+```
+
+With the test token above (peanut allergy), this returns `ALLERGEN_CONFLICT` and safe alternatives.
 
 **Cursor** (`.cursor/mcp.json`):
 
@@ -233,7 +240,7 @@ CI runs lint and the full suite on both SQLite and Postgres.
 
 | Part | Where AI assisted | How it was checked |
 |---|---|---|
-| Rules, REST API, database | Code and tests | 213 automated tests, run on SQLite and Postgres in CI |
+| Rules, REST API, database | Code and tests | 214 automated tests, run on SQLite and Postgres in CI |
 | MCP server | Tools and their descriptions | Tests over HTTP, and a 25-step rehearsal against the live site |
 | Genie | Agent, prompt and confirmation gate | Evals with the real model, judged by code against the raw dataset |
 | Web app | Pages | Scripted browser run-throughs, locally and on the live site |

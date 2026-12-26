@@ -7,6 +7,7 @@ os.environ["SIM_SPEED"] = "1"
 os.environ["JWT_SECRET"] = "test-secret-0123456789-0123456789-abcdef"
 os.environ["OPENAI_API_KEY"] = "test-key"  # never the real key: tests use a scripted model
 
+import json  # noqa: E402
 import socket  # noqa: E402
 import threading  # noqa: E402
 import time  # noqa: E402
@@ -52,7 +53,7 @@ def make_user(client):
 
 @pytest.fixture
 def mcp(client):
-    """Call an MCP tool over raw HTTP JSON-RPC. Returns (ok, structured_content)."""
+    """Call an MCP tool over raw HTTP JSON-RPC. Returns (ok, body)."""
 
     def _call(auth: dict[str, str], tool: str, **args) -> tuple[bool, dict]:
         r = client.post(
@@ -68,8 +69,9 @@ def mcp(client):
         assert r.status_code == 200, r.text
         result = r.json()["result"]
         body = result.get("structuredContent")
-        if body is None:
-            body = {"text": result["content"][0]["text"]}
+        if body is None:  # errors: a refusal is JSON, rejected arguments are plain text
+            text = result["content"][0]["text"]
+            body = json.loads(text) if text.startswith("{") else {"text": text}
         return not result.get("isError", False), body
 
     return _call

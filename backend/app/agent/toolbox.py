@@ -1,5 +1,6 @@
 """Genie's connection to Twiggy: a plain MCP client over HTTP, using the signed-in user's own token."""
 
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -21,10 +22,20 @@ class Toolbox:
             return False, {"error": {"code": "UNKNOWN_TOOL", "message": f"There is no tool named {name}."}}
         result = await self._client.call_tool(name, args)
         data = result.structured_content
-        if data is None:  # rejected arguments come back as text only
-            text = " ".join(getattr(c, "text", "") for c in result.content)
-            data = {"error": {"code": "INVALID_ARGUMENTS", "message": text}}
+        if data is None:  # errors come back as text only
+            data = _read_error(" ".join(getattr(c, "text", "") for c in result.content))
         return not result.is_error, data
+
+
+def _read_error(text: str) -> dict[str, Any]:
+    """A refusal is JSON with a typed error. Rejected arguments are plain text."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        data = None
+    if isinstance(data, dict) and isinstance(data.get("error"), dict):
+        return data
+    return {"error": {"code": "INVALID_ARGUMENTS", "message": text}}
 
 
 @asynccontextmanager
