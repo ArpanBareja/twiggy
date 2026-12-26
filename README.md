@@ -23,6 +23,32 @@ The same MCP server works with any MCP client: Claude Desktop, Cursor, MCP Inspe
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the design. [EVAL_LOG.md](EVAL_LOG.md) lists what the evals found and how it was fixed.
 
+## Test login
+
+| Email | Password | Profile |
+|---|---|---|
+| `demo@twiggy.example` | `twiggy-demo-2026` | Veg, peanut allergy, ₹500 budget, Indiranagar in Bengaluru |
+
+This account is shared, so its cart, orders and profile may have been changed by someone else. For a clean one, sign up in the app: any email address works and none is verified. For API and MCP tests, use a [test token](#test-token) instead.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Sign-up, login, profile, MCP tokens | Done |
+| Restaurants, menus, cart, orders, simulated delivery status | Done |
+| MCP server: 12 tools, a login for each user, confirmation flow | Done. Tested with automated MCP clients, not yet by hand in Claude Desktop, Cursor or Inspector |
+| Genie chat: streaming, visible tool calls, multi-turn edits | Done |
+| Diet, allergy, budget, closed-restaurant and prompt-injection rules | Done, enforced on the server |
+| Evals | Done, one command |
+| Live tracking, "your usual" | Done |
+| Hinglish and Hindi | Done |
+| Time and weather suggestions | Done |
+| Group orders | Done |
+| Voice | Done, tested with simulated speech only |
+| One-click connection from Claude (OAuth) | Not built |
+| Comparison of several AI models | Not done |
+
 ## Eval results
 
 `gpt-6-luna`, low reasoning effort, 26 Dec 2026, each intent run twice on a local server:
@@ -188,6 +214,23 @@ TEST_DATABASE_URL=postgresql://twiggy:twiggy@localhost:5432/twiggy uv run pytest
 ```
 
 CI runs lint and the full suite on both SQLite and Postgres.
+
+## AI usage log
+
+**In the product:** Genie runs on OpenAI's `gpt-6-luna`. The rules on diet, allergies and confirmation are ordinary code and do not depend on the model.
+
+**In development:** this project was built with Claude Code, Anthropic's coding agent. It wrote most of the code, tests and documentation, and every commit names it as co-author.
+
+| Part | What AI did | How it was checked |
+|---|---|---|
+| Rules, REST API, database | Wrote the code and tests | 213 automated tests, run on SQLite and Postgres in CI |
+| MCP server | Wrote the tools and descriptions | Tests over HTTP, and a 25-step rehearsal against the live site |
+| Genie | Wrote the agent, prompt and confirmation gate | Evals with the real model, judged by code against the raw dataset |
+| Web app | Wrote the pages | Scripted browser run-throughs, locally and on the live site |
+| Evals | Wrote the cases, the checks and the log | Failures were traced to their cause, including mistakes in the checks themselves |
+| Deployment | Wrote the Dockerfile and CI, started deploys | Health, MCP and Genie checks on the live site |
+
+**Where AI got it wrong:** its first confirmation gate read "do kar do" ("make it two") as a yes and placed an order. Some of its eval expectations were wrong too. [EVAL_LOG.md](EVAL_LOG.md) lists each case and its fix.
 
 ## Known limitations
 
