@@ -45,7 +45,7 @@ This account is shared, so its cart, orders and profile may have been changed by
 | Hinglish and Hindi | Done |
 | Time and weather suggestions | Done |
 | Group orders | Done |
-| Voice | Done, tested with simulated speech only |
+| Voice | Done, also tried by hand with a real microphone |
 | One-click connection from Claude (OAuth) | Not built |
 | Comparison of several AI models | Not done |
 
